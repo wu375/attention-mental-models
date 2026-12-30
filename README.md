@@ -1,6 +1,6 @@
 # Attention mental models
 
-Minimal animated explainers for attention-style layers on a white canvas. Tokens arrive one at a time, split into q, k, v, the key and value are appended to a cache, and the query reads the cache.
+Minimal animated explainers for attention-style layers on a white canvas. Start with a token projecting to a query, key and value. Then follow how different layers store, retrieve and transform context as more tokens arrive.
 
 Methods are listed in the floating navigator on the left, each with links to its paper(s). ↑ / ↓ move between them, or use `?v=gqa` in the URL. Selecting a method opens its **overview**: one static, titled frame with every part on screen (projections, cache, query-to-key wiring, weights, weighted sum). Play, step or scrub to start the walkthrough; press `o` or the grid button to return. Methods share a visual grammar, with method-specific beats and pacing where the explanation needs them.
 
@@ -20,9 +20,36 @@ Methods are listed in the floating navigator on the left, each with links to its
 
 The head variants use the same queries and the same camera, so differences on screen come from the key/value side only.
 
+### Recurrent depth, sparse attention and conditional lookup
+
+The five walkthroughs below use small, deterministic examples with untrained weights. They isolate one mechanism at a time. The links in the navigator lead to the underlying papers. Use **First + last** to see the first write and then a read with a full prefix. Selecting a word takes you to its complete walkthrough.
+
+| Method | What to watch | Persistent context after n tokens in this demo |
+|---|---|---|
+| Looped Transformer (`?v=loop`) | The first two hidden vectors return to the same three projections. Each visit has its own key and value history. Only pass three emits the output. | 36n numbers across three caches |
+| DeepSeek sparse attention (`?v=dsa`) | Two small heads score every position. The top two latents expand, then four full heads assign different weights to the same positions. | 7n numbers, four for each latent and three for its index key |
+| Compressed sparse attention (`?v=csa`) | Each completed pair makes a summary. From the second pair on, the compressor also uses the previous pair. A separate index chooses one summary to join the recent window. | 6 × min(n, 2) + 8 × floor(n/2) numbers |
+| Heavily compressed attention (`?v=hca`) | A larger group of three produces one summary with no overlap. The query reads every completed summary and the recent window. | 6 × min(n, 2) + 6 × floor(n/3) numbers |
+| DeepSeek Engram (`?v=engram`) | Hash the last two and three token IDs, join four retrieved rows, then use context to gate the residual update. | min(n, 2) IDs for the next lookup. The tables contain 52 fixed parameters. |
+
+**Three comparisons to try**
+
+- `?compare=single,loop` shows the same first pass on both sides. Watch what happens to that vector on the second visit. Sharing weights across depth still allows distinct activations per pass.
+- `?compare=mla,dsa&playback=ends` uses identical latent and main-query projections. For “mat” in the default sentence, “on” wins the index ranking but the first full head gives “cat” more weight. Skipped positions remain in memory.
+- `?compare=csa,hca&playback=ends` puts selection and heavier compression side by side. On token six, CSA chooses one of three summaries. HCA reads both of its summaries. Both also read tokens five and six. Try `the cat sat then the cat sat` in Engram to see the same rows retrieved with different context.
+
+**What the calculations cover**
+
+- [Universal Transformers](https://arxiv.org/abs/1807.03819) gives the shared-depth idea. The demo uses a single causal attention head and three visits, with the full-cache option discussed in [Geiping et al., §6](https://arxiv.org/abs/2502.05171). [Inkling 2 Mini](https://thinkingmachines.ai/news/inkling-2-mini/) is a larger example with three visits to two middle blocks. The demo omits its surrounding layers and gated messages, as well as residuals, feed-forward layers, normalization and adaptive stopping.
+- DSA follows [DeepSeek-V3.2, equations 1–2](https://arxiv.org/html/2512.02556v1#S2.SS1) and the [reference indexer](https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/inference/model.py). The signed sum of rectified head scores determines eligibility. Only the selected entries participate in the main softmax. The demo uses direct query projections, breaks ties by earlier position and expands the selected MLA latents explicitly for teaching.
+- CSA and HCA are separate layer types in [DeepSeek-V4, §2.3](https://arxiv.org/html/2606.19348v1#S2.SS3). Each summary coordinate gets its own softmax over source tokens. The [inference code](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/main/inference/model.py) allows a just-completed summary into the current read, even when its sources overlap the local window. The same vector serves as key and value. One softmax includes the summaries being read, the window and a sink with no value. The toy strides are 2 and 3 (V4 uses 4 and 128), the window is 2 and CSA keeps one summary per read. The chart measures the attention cache. Hover for the separately reported bounded compressor workspace. The sparse and compressed demos omit rotary positions, quantization and output projection.
+- Engram follows [Cheng et al., equations 1–4](https://arxiv.org/html/2601.07372v1) and the [reference hash mapping](https://github.com/deepseek-ai/Engram/blob/main/engram_demo_v1.py). It uses small integer IDs and two prime-sized tables per suffix length. A projected prefix mean plus the current embedding stands in for context from earlier layers. The gate uses the paper's normalized dot product. The demo stops at the gated residual and omits the short convolution, multi-branch connections and later attention and expert layers.
+
+The chart samples each token boundary. Compression can add entries in steps and the Engram history fills up after two IDs. Counts exclude playback snapshots, untrained model parameters and temporary arithmetic. They describe these teaching examples and do not predict production memory use.
+
 ### Fixed-size memory
 
-After the attention methods, the navigator lists the methods that keep one memory of fixed size instead of a cache. They use the same rows (tokens, split, outputs), cameras and beats. The cache box is replaced by a closed memory box, with its write rule explained alongside it. The key (to write) and the query (to read) come in from below. For a grid, the value comes in on the right, and the read result leaves there and flies up to its output. Additional beats explain retention, prediction, and—for Titans—loss and gradients. Retention means multiplying every stored number by a fraction, shown with before/after snapshots and actual numbers. The first two tokens run at full explanatory pace; later tokens run faster. Titans has a longer walkthrough because learning needs more steps. In compare mode, a method without a beat holds its frame.
+The next section of the navigator lists the methods that keep one memory of fixed size instead of a cache. They use the same rows (tokens, split, outputs), cameras and beats. The cache box is replaced by a closed memory box, with its write rule explained alongside it. The key (to write) and the query (to read) come in from below. For a grid, the value comes in on the right, and the read result leaves there and flies up to its output. Additional beats explain retention, prediction, and—for Titans—loss and gradients. Retention means multiplying every stored number by a fraction, shown with before/after snapshots and actual numbers. The first two tokens run at full explanatory pace; later tokens run faster. Titans has a longer walkthrough because learning needs more steps. In compare mode, a method without a beat holds its frame.
 
 | method | paper | memory | numbers here |
 |---|---|---|---|
@@ -87,7 +114,11 @@ js/math.js      vector math, seeded RNG
 js/model.js     variant specs and the numbers: embeddings, projections (random, untrained), per-head scores, softmax, outputs
 js/timeline.js  segments laid end to end, span() for sub-phases, Clock (rAF time cursor)
 js/svg.js       primitives: Vec (value-colored cell column, optionally cut into heads), Camera, color helpers
-js/scene.js     layout from the variant spec, timeline, and one apply function per beat
+js/scene.js     shared attention layout, timeline, and one apply function per beat
+js/loop-*.js    tied projections, three independent histories and feedback paths
+js/dsa-*.js     per-position index, sparse latent gather and per-head read
+js/compressed-*.js  shared compressor, CSA ranking and HCA full summary reads
+js/engram-*.js  suffix lookup, hidden-state gate and residual
 js/write-guide.js computed write snapshots, equations and beginner explanations
 js/neuron-model.js CTM, CMM and Plastic CTM computations (toy sizes, official-code order)
 js/ntm-model.js    Neural Turing Machine (paper equations, Collier & Beel order)
@@ -135,3 +166,10 @@ Grounding checked against the [Mamba-2 paper, §5.1](https://arxiv.org/html/2405
 The [Gated DeltaNet paper, v1 Eq. 8 and §3.3](https://arxiv.org/html/2412.06464v1#S3) and [FLA recurrent reference](https://github.com/fla-org/flash-linear-attention/blob/main/fla/ops/gated_delta_rule/naive.py) give `S′ = α S_old`, `e = v − S′k`, `S_new = S′ + β e kᵀ`. This demo uses L2-normalized keys, so β closes exactly that fraction of the current key’s gap. Zero residual produces zero correction, although retention can already have changed memory. The code reference stores S transposed; this demo omits its optional query scale (equivalent to `scale=1`) as well as the convolution, output normalization/gating, output projections and Mamba’s skip path described above. These are core recurrence illustrations, not full trained model blocks.
 
 Run the recurrence checks with `node tests/recurrent-rules.mjs`, `node tests/neuron-and-slot-rules.mjs` and `node tests/classic-and-plastic-rules.mjs` (Node.js, no dependencies). They compare Mamba with its expanded sum of decayed writes, and Gated DeltaNet with paper Eq. 8 and the unit-key gap-contraction identity.
+
+
+The tests independently check the model equations. `tests/walkthroughs.mjs` also exercises both stage widths, replay, hover text and chart samples using a small SVG stand-in. It cannot test browser layout or frame timing. Run all checks from the repository root with a recent Node.js release (tested with Node.js 24).
+
+```bash
+for test in tests/*.mjs; do node "$test" || exit 1; done
+```

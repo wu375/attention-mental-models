@@ -25,6 +25,10 @@ For each architecture, identify what it stores, how a token changes that memory 
 | softmax attention | list of (k, v), grows | append | softmax(q·K) V |
 | sliding window / sinks | list, capped | append and evict | same |
 | MQA / GQA / MLA | list with smaller entries | append a smaller entry | (MLA: expand) then same |
+| loop | per-pass caches, shared projections | append at each pass | feed each intermediate read back |
+| DSA | latent and index key per position | append both | index all, expand selected latents |
+| CSA / HCA | summaries and recent window | pool complete groups | selected or all summaries plus window |
+| Engram | fixed tables and recent IDs | shift the ID history | hash, retrieve, gate, add |
 | linear attention | d × d matrix, fixed size | S += v kᵀ | S q |
 | RetNet / GLA / Mamba-2 | matrix | S = γ S + v kᵀ (decay or gate) | S q |
 | DeltaNet / Gated DeltaNet | matrix | S += β (v − S k) kᵀ (correct the error) | S q |
@@ -51,6 +55,11 @@ The following methods appear in navigator order, as defined by `VARIANTS` in `js
 | `mqa` | Multi-query attention (MQA) (Shazeer, 2019) | Scene | 4 per token |
 | `gqa` | Grouped-query attention (GQA) (Ainslie et al., 2023) | Scene | 8 per token |
 | `mla` | Multi-head latent attention (MLA) (DeepSeek-V2 and V3, 2024) | Scene | 4 per token (latent only) |
+| `dsa` | DeepSeek sparse attention (DeepSeek-V3.2) | DsaScene | 7 per token |
+| `csa` | Compressed sparse attention (DeepSeek-V4) | CompressedScene | 6 per window token + 8 per pair |
+| `hca` | Heavily compressed attention (DeepSeek-V4) | CompressedScene | 6 per window token + 6 per triple |
+| `loop` | Looped Transformer | LoopScene | 36 per token across three passes |
+| `engram` | DeepSeek Engram | EngramScene | up to 2 token IDs for lookup |
 | `linear` | Linear attention (Katharopoulos et al., 2020) | StateScene, grid | 36 + 6 |
 | `mamba2` | Mamba-2 (Dao & Gu, 2024) | StateScene, grid | 36 |
 | `gdn` | Gated DeltaNet (Yang, Kautz & Hatamizadeh, 2024; DeltaNet: Yang et al., 2024) | StateScene, grid | 36 |

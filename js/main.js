@@ -1,3 +1,7 @@
+import { DsaScene } from './dsa-scene.js';
+import { LoopScene } from './loop-scene.js';
+import { CompressedScene } from './compressed-scene.js';
+import { EngramScene } from './engram-scene.js';
 import { Scene } from './scene.js';
 import { StateScene } from './state-scene.js';
 import { NeuronScene } from './neuron-scene.js';
@@ -6,12 +10,13 @@ import { CellScene } from './cell-scene.js';
 import { TapeScene } from './tape-scene.js';
 import { Clock, locate, buildTimeline, BEAT_ORDER, firstAndLastTimeline, remapPlaybackTime, skipFrame } from './timeline.js';
 import { MemoryChart } from './chart.js';
-import { tokenize, makeWeights, compute, VARIANTS, GROUPS, variant, fullName, isState } from './model.js';
+import { tokenize, makeWeights, compute, VARIANTS, GROUPS, variant, fullName } from './model.js';
 
 const $ = (id) => document.getElementById(id);
 const DEFAULT = 'the cat sat on the mat';
 
-const params = new URLSearchParams(location.search);
+const localFile = location.protocol === 'file:';
+const params = new URLSearchParams(localFile && location.hash ? location.hash.slice(1) : location.search);
 let spec = variant(params.get('v') || 'single');
 let words = null;
 let playbackMode = params.get('playback') === 'ends' ? 'ends' : 'all';
@@ -44,8 +49,12 @@ const hooks = () => ({
 });
 // One scene per stage; it is replaced when a method from the other family is loaded.
 const STAGES = { single: [$('stage'), {}], a: [$('stageA'), { width: 760 }], b: [$('stageB'), { width: 760 }] };
+const SCENES = {
+  dsa: DsaScene, compressed: CompressedScene, loop: LoopScene, engram: EngramScene,
+  state: StateScene, neurons: NeuronScene, slots: SlotScene, cell: CellScene, tape: TapeScene,
+};
 function sceneFor(old, stage, v) {
-  const Cls = { state: StateScene, neurons: NeuronScene, slots: SlotScene, cell: CellScene, tape: TapeScene }[v.family] ?? Scene;
+  const Cls = SCENES[v.family] ?? Scene;
   if (old instanceof Cls && old.constructor === Cls) return old;
   old?.world.remove();
   const [svg, opts] = STAGES[stage];
@@ -119,7 +128,9 @@ function changePlayback(value) {
 function drawCompare(time) {
   if (overview) {
     // same token and same zoom on both sides (the taller layout sets the zoom)
-    const t = sides[0].posterToken([sides[1]]);
+    // Sparse retrieval needs a full enough history for selection, whichever side it is on.
+    const sparse = sides.find(sc => sc.spec.group === 'sparse');
+    const t = sparse ? sparse.T - 1 : sides[0].posterToken([sides[1]]);
     const s = Math.min(...sides.map((sc) => sc.camPoster().s));
     sides.forEach((sc, j) => {
       sc.world.style.opacity = 1;
@@ -211,7 +222,16 @@ function updateURL() {
   if (mode === 'compare') q.set('compare', pair.map(v => v.id).join(','));
   else if (spec.id !== 'single') q.set('v', spec.id);
   if (playbackMode === 'ends') q.set('playback', 'ends');
-  history.replaceState(null, '', location.pathname + (q.size ? `?${q}` : ''));
+  // A standalone export can change its fragment even with a file: origin.
+  try {
+    if (localFile) history.replaceState(null, '', '#' + (q.size ? q : 'v=single'));
+    else if (location.protocol === 'http:' || location.protocol === 'https:') {
+      history.replaceState(null, '', location.pathname + (q.size ? `?${q}` : ''));
+    }
+  } catch (error) {
+    // Some embedded viewers allow scripts but disallow history changes.
+    if (error.name !== 'SecurityError') throw error;
+  }
 }
 
 function load(text) {
@@ -428,8 +448,8 @@ function showTip(info) {
   let y = info.clientY + pad;
   if (x + w > innerWidth - 8) x = info.clientX - w - pad;
   if (y + h > innerHeight - 8) y = info.clientY - h - pad;
-  tip.style.left = `${x}px`;
-  tip.style.top = `${y}px`;
+  tip.style.left = `${Math.max(8, x)}px`;
+  tip.style.top = `${Math.max(8, y)}px`;
 }
 
 // ---------- start ----------
