@@ -11,7 +11,13 @@
 // beat at the same moment; a method without a beat holds its previous frame.
 //   decay: a fixed-size state fades;  predict: the memory is asked what it holds for the key
 //   sync … neurons: the neuron-level machines (CTM, CMM);  vpredict, vappend: Trellis's value pass
-export const BEAT_ORDER = ['focus', 'project', 'decay', 'predict', 'loss', 'gradient', 'append', 'recheck', 'vpredict', 'vappend', 'expand', 'score', 'softmax', 'read', 'waddress', 'erase', 'write', 'sync', 'attend', 'plastic', 'synapse', 'memory', 'neurons', 'mix'];
+//   hash and gate: Engram lookup and use. Index and select precede a sparse read.
+//   loop2 and loop3 feed the last result through the shared block again.
+export const BEAT_ORDER = [
+  'focus', 'project', 'decay', 'predict', 'loss', 'gradient', 'append', 'hash', 'recheck', 'vpredict', 'vappend',
+  'compress', 'index', 'select', 'expand', 'score', 'softmax', 'read', 'gate', 'waddress', 'erase', 'write',
+  'sync', 'attend', 'plastic', 'synapse', 'memory', 'neurons', 'loop2', 'attend2', 'read2', 'loop3', 'attend3', 'mix',
+];
 
 export const ease = {
   linear: (t) => t,

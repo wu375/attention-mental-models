@@ -7,9 +7,17 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- A single shared marker stays available when any one stage is hidden. -->
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <defs>
+      <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0L8 4L0 8z" class="arrow-head" />
+      </marker>
+    </defs>
+  </svg>
   <nav id="nav" class="nav" aria-label="Methods"></nav>
 
-  <svg id="stage" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid meet" aria-label="Animated self-attention"></svg>
+  <svg id="stage" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid meet" aria-label="Animated attention and memory walkthrough"></svg>
 
   <div id="caption" class="caption"></div>
 

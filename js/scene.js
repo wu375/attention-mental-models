@@ -104,7 +104,13 @@ function caption(spec, id, t, word) {
 }
 
 const fmtScore = (s) => (s < 0 ? `−${Math.abs(s).toFixed(2)}` : s.toFixed(2));
-const fmtPct = (w) => `${Math.round(w * 100)}%`;
+// Keep tiny, nonzero attention shares distinct from a masked-out position.
+export function fmtPct(w, decimals = 0) {
+  const value = (100 * w).toFixed(decimals);
+  if (w > 0 && +value === 0) return decimals ? '<0.1%' : '<1%';
+  if (w < 1 && +value === 100) return decimals ? '>99.9%' : '>99%';
+  return value + '%';
+}
 
 export class Scene {
   // width/height: the world the camera frames (the full stage is 1200 × 900; a compare
@@ -364,10 +370,6 @@ export class Scene {
   // with links to the paper(s). Built once per load; placed by drawOverview().
   _buildPoster(layer, spec) {
     this.poster = layer;
-    const defs = el('defs', {}, layer);
-    const m = el('marker', { id: 'arrow', viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
-    el('path', { d: 'M0 0L8 4L0 8z', class: 'arrow-head' }, m);
-
     const cx = this.W / 2;
     const top = this.Y.out - 104;
     const name = el('text', { x: cx, y: top, 'text-anchor': 'middle', class: 'poster-title' }, layer);
@@ -488,7 +490,16 @@ export class Scene {
     const w = (this.T - 1) * this.pitch + this.cell;
     return { cx: this.W / 2, cy: this.Y.tok + (this.multi ? -20 : 22), s: clamp(1000 / (w + 260), 1, 1.8) };
   }
+  // Frame every word and leave room for the projections at both ends.
+  camTokenRow() {
+    const width = (this.T - 1) * this.pitch + 230;
+    const s = Math.min(1.8, this.W / width);
+    return { cx: this.W / 2, cy: (this.Y.split + this.Y.word) / 2, s };
+  }
   camFocus(t) {
+    // The narrow comparison panel would cut through the cache label when
+    // centering a late token. Keep the row aligned with the other method.
+    if (this.W < 1200 && this.spec.group === 'softmax') return t ? this.camOverview() : this.camTokenRow();
     const cx = this.colX(t) + this.cell / 2;
     if (!this.multi) return { cx, cy: 725, s: t < 2 ? 1.8 : 1.45 };
     return { cx, cy: (this.Y.split + this.Y.word) / 2 + 10, s: t < 2 ? 1.75 : 1.45 };
@@ -1100,6 +1111,7 @@ export class Scene {
     // the weights being used stand out; the other heads' rows step back
     for (let r = 0; r < H; r++)
       for (let i = 0; i <= t; i++) this._chip(r, i, this._weightLook(s, r, i), r === h ? 1 : lerp(1, 0.3, amt));
+    return h; // the slice currently being filled, for per-head readouts
   }
 
   applyOutro(p) {

@@ -11,6 +11,10 @@ js/model.js      VARIANTS specs, weights, compute() / computeState(), memory acc
 js/timeline.js   BEAT_ORDER, ease, span(), buildTimeline(), locate(), Clock
 js/svg.js        primitives: el(), colors, Vec, Grid, Net, Camera, lerpCam
 js/scene.js      Scene: attention layout, beats, overview, hover text (describe)
+js/loop-*.js     LoopScene and model, same projections with separate pass histories
+js/dsa-*.js      DsaScene and model, sparse selection on the MLA path
+js/compressed-*.js CompressedScene and model, shared pooling with separate CSA and HCA reads
+js/engram-*.js   EngramScene and model, suffix tables and context gate
 js/state-scene.js StateScene extends Scene: fixed-size memory layout and beats
 js/slot-scene.js SlotScene extends Scene: Trellis's two slot memories (rows = slots)
 js/neuron-model.js CTM and CMM computations, LayerNorm/RMSNorm/GLU helpers
@@ -49,12 +53,13 @@ js/main.js       method selection, compare, navigator, scrubber, keys, tooltip, 
   - Fixed-size memories add gate vectors from seed 41 (Titans also gets W1, W2).
 - **`compute(words, spec, W)`** returns one step per token.
   - Attention steps: `{ word, x, q, k, v, c, scores[h][i], w[h][i], o }`.
-  - Fixed-size memories go through `computeState`. Steps carry the before/after states the beats interpolate between: `S0` (before), `Sd` (after decay), `dS` (the write), `S` (after), plus kind-specific fields (`a`, `dt`, `beta`, `pred`, `err`, `z0`, `z`, `den`, `W0`, `W`, `h`, `hq`, `eta`, `theta`, `alpha`). Titans also returns `grad`, `loss`, `lossAfter`, `gradientStepNorm`, and `updateNorm` for the learning explanation.
+  - The `families` registry routes loop, DSA, compressed attention and Engram to dedicated model modules. Their steps contain pass snapshots, selected indices, completed groups or hash lookups. Scene classes are registered in `SCENES` in main.js.
+  - Matrix and network memories go through `computeState`. Steps carry the before/after states the beats interpolate between: `S0` (before), `Sd` (after decay), `dS` (the write), `S` (after), plus kind-specific fields (`a`, `dt`, `beta`, `pred`, `err`, `z0`, `z`, `den`, `W0`, `W`, `h`, `hq`, `eta`, `theta`, `alpha`). Titans also returns `grad`, `loss`, `lossAfter`, `gradientStepNorm`, and `updateNorm` for the learning explanation.
   - **Precompute everything the animation needs.** Scenes only interpolate between precomputed values.
 - **Memory accounting:**
-  - `cachePerToken(spec)` = latent or 2·G·dh.
+  - `cachePerToken(spec)` applies to constant growth. Count the DSA index key and each independent loop pass.
   - `stateSize(spec)` = d² (+ d for linear's z), or for Titans 2·(2·d·hidden).
-  - `memoryAt(spec, n)` = a straight line for caches, flat for states. The chart and labels read these.
+  - `memoryAt(spec, n)` gives the context size at each integer token boundary. The chart connects consecutive samples to show completed groups and bounded windows, interpolating only the in-progress segment.
 - **Other helpers:** `kvHead(spec, h)` maps a query head to its key/value head. `fullName`, `variant(id)`, `isState`, `tokenize` (up to 10 words), `embed` (seeded per word, so a repeated word repeats its vector).
 
 ## Engine: time is the only state

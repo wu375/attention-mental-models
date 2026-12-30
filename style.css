@@ -400,3 +400,9 @@ html, body {
 .vec.role-gate .letter { fill: var(--soft); }
 .vec.role-gate.cached .bg { stroke: transparent; }
 .gate-pct { font: 13px var(--serif); fill: var(--soft); }
+
+/* Gray index scores select positions. Only the later softmax uses orange. */
+.index-score { font: 600 18px var(--serif); fill: var(--ink); }
+.index-heading { font: 24px var(--serif); fill: var(--soft); }
+.index-formula { font: 30px var(--serif); fill: var(--ink); font-variant-numeric: tabular-nums; }
+.index-explanation { font: 18px var(--serif); fill: var(--soft); }

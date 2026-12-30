@@ -18,6 +18,22 @@ import {
 } from './math.js';
 import { CTM_SIZE, CMM_SIZE, PCTM_SIZE, ctmWeights, cmmWeights, pctmWeights, computeCTM, computeCMM, computePCTM, layerNorm } from './neuron-model.js';
 import { NTM_SIZE, ntmWeights, computeNTM } from './ntm-model.js';
+import { dsaVariant, dsaWeights, computeDsa, dsaMemory } from './dsa-model.js';
+import { loopVariant, loopWeights, computeLoop, loopMemory } from './loop-model.js';
+import { compressedVariants, compressedWeights, computeCompressed, compressedMemory } from './compressed-model.js';
+import { engramVariant, engramWeights, computeEngram, engramMemory } from './engram-model.js';
+
+// These families reuse the original projection seeds. Their own modules define
+// the extra weights, causal step calculation and persistent history per token.
+// See the model modules for the reference implementations and simplifications.
+// DSA uses DeepSeek-V3.2 (1–2), CSA/HCA use DeepSeek-V4 (9–27), Engram uses
+// Cheng et al. (1–4), and Loop uses the attention in Universal Transformers (5).
+const families = {
+  dsa: { weights: dsaWeights, compute: computeDsa, memory: dsaMemory },
+  compressed: { weights: compressedWeights, compute: computeCompressed, memory: compressedMemory },
+  loop: { weights: loopWeights, compute: computeLoop, memory: loopMemory },
+  engram: { weights: engramWeights, compute: computeEngram, memory: engramMemory },
+};
 
 // Each method: its canonical name, the paper(s) that introduced it, and its shape.
 //   H query heads of dh numbers, G key/value heads, and (MLA) a cached latent of `latent` numbers.
@@ -25,6 +41,9 @@ const VASWANI = { label: 'Vaswani et al., 2017', url: 'https://arxiv.org/abs/170
 
 export const GROUPS = [
   { id: 'softmax', label: 'softmax attention' },
+  { id: 'sparse', label: 'sparse and compressed attention' },
+  { id: 'depth', label: 'recurrent depth' },
+  { id: 'lookup', label: 'conditional memory' },
   { id: 'recurrent', label: 'fixed-size memory' },
   { id: 'neurons', label: 'neuron synchronization' },
   { id: 'classic', label: 'earlier recurrent memory' },
@@ -91,6 +110,11 @@ export const VARIANTS = [
     dh: 2,
     latent: 4,
   },
+
+  dsaVariant,
+  ...compressedVariants,
+  loopVariant,
+  engramVariant,
 
   // Fixed-size memory: one state, updated in place as tokens arrive, read by the query.
   // All of them use the vanilla single-head projections (d = 6), so only the memory differs.
@@ -259,17 +283,22 @@ export const variant = (id) => VARIANTS.find((v) => v.id === id) ?? VARIANTS[0];
 // Which key/value head query head h reads.
 export const kvHead = (spec, h) => (spec.latent ? h : Math.floor((h * spec.G) / spec.H));
 
-// Numbers stored in the cache per token.
-export const cachePerToken = (spec) => (spec.latent ? spec.latent : 2 * spec.G * spec.dh);
+// For caches with a constant cost per position. For windowed or compressed
+// caches use memoryAt instead, since the cost changes at group boundaries.
+export function cachePerToken(spec) {
+  if (spec.family === 'loop' || spec.family === 'dsa') return families[spec.family].memory(spec, 1);
+  return spec.latent ?? (2 * spec.G * spec.dh);
+}
 
 export const isState = (spec) => spec.family === 'state';
-// any memory that does not grow with the text
-export const isFixed = (spec) => !!spec.family;
+// Fixed capacity, including the bounded prefix of IDs for Engram.
+export const isFixed = (spec) => ['state', 'slots', 'cell', 'tape', 'neurons', 'engram'].includes(spec.family);
 
 // Numbers in a fixed-size memory: the state matrix (linear attention also keeps the sum
 // of keys), or for Titans the network's weights plus their momentum.
 export function stateSize(spec) {
   const d = spec.H * spec.dh;
+  if (spec.family === 'engram') return spec.maxOrder - 1;
   if (spec.kind === 'titans') return 2 * (2 * d * spec.hidden);
   // two slot memories, keys and values, each slots × d
   if (spec.kind === 'trellis') return 2 * spec.slots * d;
@@ -285,9 +314,12 @@ export function stateSize(spec) {
   return d * d + (spec.kind === 'linear' ? d : 0);
 }
 
-// Numbers kept after reading n tokens: a cache grows by a fixed amount per token (a
-// straight line); a fixed-size memory stays the same (a flat line).
-export const memoryAt = (spec, n) => (isFixed(spec) ? stateSize(spec) : n * cachePerToken(spec));
+// Persistent numbers at integer token boundaries. Compressed caches can grow in steps.
+export function memoryAt(spec, n) {
+  const family = families[spec.family];
+  if (family) return family.memory(spec, n);
+  return isFixed(spec) ? stateSize(spec) : n * cachePerToken(spec);
+}
 
 export function tokenize(str, max = 10) {
   const words = str.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -306,6 +338,8 @@ const matrix = (r, rows, cols, s) =>
 
 export function makeWeights(spec) {
   const { H, G, dh, latent } = spec;
+  const family = families[spec.family];
+  if (family) return family.weights(spec, makeWeights({ H, G, dh, latent }));
   const d = H * dh;
   if (H === 1) {
     // the single-head explainer's original weights
@@ -355,6 +389,8 @@ export function makeWeights(spec) {
 
 export function compute(words, spec, W) {
   const xs = () => words.map((w) => embed(w, spec.H * spec.dh));
+  const family = families[spec.family];
+  if (family) return family.compute(words, xs(), W, spec);
   if (spec.kind === 'ctm') return computeCTM(words, xs(), W);
   if (spec.kind === 'cmm') return computeCMM(words, xs(), W);
   if (spec.kind === 'pctm') return computePCTM(words, xs(), W);
