@@ -1,0 +1,402 @@
+:root {
+  --ink: #24242a;
+  --muted: #a1a1a9;
+  --soft: #6d6d76;
+  --faint: #e7e7eb;
+  --q: #8a63f0;
+  --k: #1c9e8f;
+  --v: #c2417f;
+  --o: #3a4fd0;
+  --c: #5f7a8c;
+  --cell: #d6d6dc;
+  --nav-w: 240px;
+  --nav: 280px; /* left edge of the canvas: navigator width plus margins */
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #fff;
+  color: var(--ink);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+  overflow: hidden;
+}
+
+#stage {
+  position: fixed;
+  top: 12px;
+  left: var(--nav);
+  width: calc(100% - var(--nav));
+  height: calc(100% - 142px);
+}
+
+/* ---------- canvas ---------- */
+
+.vec .bg { fill: transparent; stroke: transparent; stroke-width: 1.4; }
+.vec .cell { stroke: var(--cell); stroke-width: 1; }
+.vec .cell.empty { stroke-dasharray: 2 2; }
+.vec .letter { font: 600 14px var(--serif); fill: transparent; }
+
+.vec.role-q .bg { fill: #f4f0ff; stroke: var(--q); }
+.vec.role-k .bg { fill: #eaf7f5; stroke: var(--k); }
+.vec.role-v .bg { fill: #fbeff5; stroke: var(--v); }
+.vec.role-o .bg { fill: #eff1fd; }
+.vec.role-q .letter { fill: var(--q); }
+.vec.role-k .letter { fill: var(--k); }
+.vec.role-v .letter { fill: var(--v); }
+
+.vec.role-c .bg { fill: #eef3f6; stroke: var(--c); }
+.vec.role-c .letter { fill: var(--c); }
+
+.vec.cached .bg { stroke: transparent; }
+.vec.cached .letter { display: none; }
+
+/* rebuilt for one read, not stored (MLA keys and values) */
+.vec.ghost .bg { fill: none; stroke: var(--muted); stroke-dasharray: 3 3; }
+
+/* one head picked out of a vector */
+.seg-hl { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+
+.vec.role-x.current .bg { fill: #f3f3f5; stroke: var(--ink); }
+.vec.role-o.current .bg { stroke: var(--o); }
+.vec.hl .bg { stroke: var(--ink); stroke-width: 2; }
+.vec.hl.role-x .bg { fill: #f3f3f5; }
+
+.word { font: 15px var(--serif); fill: var(--ink); }
+.vec.hl .word, .vec.current .word { font-weight: 700; }
+
+.title-main { font: 44px var(--serif); fill: var(--ink); }
+.title-sub { font: 20px var(--serif); fill: var(--soft); }
+
+.wlabel { font: 15px var(--serif); text-anchor: middle; }
+.wlabel.score { fill: var(--soft); }
+.wlabel.weight { fill: #ee7a12; font-weight: 700; }
+.thread { cursor: default; }
+.chip { cursor: default; }
+.wire { stroke: var(--soft); stroke-width: 1.3; stroke-linecap: round; pointer-events: none; }
+
+.cache-box { fill: #fafafb; stroke: var(--faint); stroke-width: 1.2; }
+.row-label { font: 14px var(--serif); fill: var(--muted); }
+.box-rate { fill: #9a9aa3; }
+.box-name { cursor: default; }
+
+/* ---------- navigator ---------- */
+
+.nav {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  width: var(--nav-w);
+  height: 60vh;
+  min-height: 380px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  padding: 10px 10px 16px;
+  border: 1px solid var(--faint);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+  z-index: 5;
+}
+.nav-head {
+  position: sticky;
+  top: -10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -10px -10px 4px;
+  padding: 10px 10px 8px 20px;
+  background: #fff;
+  z-index: 1;
+}
+.nav-hint { font: 13px var(--serif); color: var(--ink); }
+.nav-compare {
+  margin-left: auto;
+  font: 13px var(--serif);
+  color: var(--soft);
+  background: #f3f3f5;
+  border: none;
+  border-radius: 12px;
+  padding: 4px 11px;
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+}
+.nav-compare:hover { color: var(--ink); background: #ebebef; }
+.nav-mark { float: right; font: 12px var(--serif); color: var(--muted); }
+.nav.picking .nav-item.on .nav-mark { color: var(--ink); }
+.nav-item { cursor: pointer; border-radius: 10px; padding: 7px 10px 8px; margin-bottom: 2px; transition: background 0.2s; }
+.nav-item:hover { background: #f8f8fa; }
+.nav-item.on { background: #f1f1f4; }
+.nav-name {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: 15px/1.3 var(--serif);
+  color: var(--soft);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.nav-item.on .nav-name { color: var(--ink); }
+.nav-abbr { color: var(--muted); margin-left: 6px; font-size: 13px; }
+.nav-papers { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 3px; }
+.nav-papers a { font: 12px var(--serif); color: var(--muted); text-decoration: none; }
+.nav-papers a:hover { color: var(--ink); text-decoration: underline; }
+
+/* ---------- overview poster ---------- */
+
+.poster-title { font: 34px var(--serif); fill: var(--ink); }
+.poster-sub { font: 18px var(--serif); fill: var(--soft); }
+.poster-papers { font: 15px var(--serif); fill: var(--muted); }
+.poster-papers a:hover { fill: var(--ink); text-decoration: underline; }
+.flow { stroke: var(--muted); stroke-width: 1.3; stroke-dasharray: 4 4; }
+.arrow-head { fill: var(--muted); }
+
+/* the head variants are drawn smaller; keep their text readable */
+.heads .row-label, .heads .word { font-size: 17px; }
+
+/* ---------- fixed-size memory ---------- */
+
+.grid .cell, .net .cell { stroke: var(--cell); stroke-width: 1; }
+.grid .cell.empty, .net .cell.empty { stroke-dasharray: 2 2; }
+.grid-frame { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.net-edge { stroke-linecap: round; stroke-opacity: 0.85; }
+.net-glow { stroke: var(--v); stroke-width: 2; stroke-linecap: round; stroke-opacity: 0.55; }
+.mem-note { font: 15px var(--serif); fill: var(--muted); }
+
+/* ---------- memory chart, in the memory box's hover card ---------- */
+
+.tip-chart { display: block; width: 250px; height: auto; margin-top: 8px; overflow: visible; }
+.chart-axis { fill: none; stroke: var(--faint); stroke-width: 1.2; }
+.chart-label { font: 12px var(--serif); fill: var(--muted); }
+.chart-other { fill: none; stroke: #e1e2e7; stroke-width: 1.5; }
+.chart-other:hover { stroke: #b9bac3; }
+.chart-ahead { fill: none; stroke: #c9d4f0; stroke-width: 1.5; stroke-dasharray: 3 4; }
+.chart-line { fill: none; stroke: #3a5fcf; stroke-width: 2.5; stroke-linecap: round; }
+.chart-dot { fill: #3a5fcf; }
+.chart-name { font: 12px var(--serif); fill: #3a5fcf; }
+.chart-value { font: 12px var(--serif); fill: #3a5fcf; }
+
+/* ---------- compare ---------- */
+
+.compare {
+  position: fixed;
+  top: 12px;
+  left: var(--nav);
+  right: 0;
+  bottom: 70px;
+  display: flex;
+}
+.compare[hidden] { display: none; }
+.panel { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.panel + .panel { border-left: 1px solid var(--faint); }
+.panel svg { flex: 1; min-height: 0; width: 100%; }
+.pcap {
+  height: 64px;
+  padding: 4px 20px 0;
+  text-align: center;
+  font: 18px/1.3 var(--serif);
+  color: var(--ink);
+  pointer-events: none;
+}
+
+/* ---------- caption ---------- */
+
+.caption {
+  position: fixed;
+  left: var(--nav);
+  right: 0;
+  bottom: 78px;
+  height: 40px;
+  text-align: center;
+  font: 21px/1.3 var(--serif);
+  color: var(--ink);
+  pointer-events: none;
+  padding: 0 24px;
+}
+
+/* ---------- bar ---------- */
+
+.bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 20px;
+}
+
+.sentence {
+  font: 14px var(--serif);
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 10px;
+  width: 220px;
+  flex: none;
+  background: transparent;
+  transition: border-color 0.2s, color 0.2s;
+}
+.sentence:hover, .sentence:focus { border-color: var(--faint); color: var(--ink); outline: none; }
+.sentence.bad { border-color: #e7a3a3; }
+
+.scrub { position: relative; flex: 1; height: 28px; cursor: pointer; touch-action: none; }
+.scrub .track { position: absolute; left: 0; right: 0; top: 13px; height: 2px; background: var(--faint); border-radius: 1px; }
+.scrub .fill { position: absolute; left: 0; top: 13px; height: 2px; background: var(--ink); border-radius: 1px; }
+.scrub .head { position: absolute; top: 8px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--ink); }
+.scrub .tick { position: absolute; top: 9px; width: 1px; height: 10px; background: var(--cell); }
+.scrub .tick span { position: absolute; top: -14px; left: 3px; font: 11px var(--serif); color: var(--muted); white-space: nowrap; opacity: 0; transition: opacity 0.2s; }
+.scrub:hover .tick span { opacity: 1; }
+
+.transport { display: flex; align-items: center; gap: 2px; flex: none; }
+.transport button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  opacity: 0.5;
+  transition: opacity 0.2s, background 0.2s;
+}
+.transport button:hover { opacity: 1; background: #f3f3f5; }
+.transport button svg { width: 16px; height: 16px; }
+.transport button path { fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.transport .play { width: 42px; height: 42px; opacity: 0.9; background: #f3f3f5; }
+.transport .play svg { width: 18px; height: 18px; }
+.transport .overview-btn.on { opacity: 1; background: #f3f3f5; }
+.transport .overview-btn path { stroke-width: 0; }
+.transport .speed { width: auto; padding: 0 10px; border-radius: 17px; font: 600 12px/1 system-ui, sans-serif; }
+
+/* ---------- tooltip ---------- */
+
+.tip {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  background: #fff;
+  border: 1px solid var(--faint);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.07);
+  padding: 8px 10px;
+  max-width: 320px;
+}
+.tip .t { font: 600 14px var(--serif); }
+.tip .s { color: var(--soft); font: 13px/1.45 var(--serif); margin-top: 3px; }
+.tip sub, .tip sup { font-size: 70%; line-height: 0; }
+
+
+
+/* Explanations stay beside the memory they describe. Math is attached to data. */
+.write-guide { overflow: visible; }
+.write-guide-body {
+  position: relative;
+  box-sizing: border-box;
+  margin-left: 14px;
+  padding: 17px 20px;
+  border: 1.5px solid #dfe4ec;
+  border-radius: 24px;
+  background: #f8fafc;
+  font: 17px/1.35 var(--serif);
+  color: var(--soft);
+}
+.write-guide-body::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 195px;
+  width: 18px;
+  height: 18px;
+  border-left: 1.5px solid #dfe4ec;
+  border-bottom: 1.5px solid #dfe4ec;
+  background: #f8fafc;
+  transform: rotate(45deg);
+}
+.wg-title { font-size: 25px; line-height: 1.2; color: var(--ink); margin-bottom: 8px; }
+.wg-intro { margin-bottom: 5px; }
+.wg-diagram { display: block; width: 100%; height: 88px; }
+.wg-label { font: 18px var(--serif); fill: var(--soft); }
+.wg-symbol { font: 25px var(--serif); fill: var(--soft); }
+.wg-equations { font-size: 20px; line-height: 1.5; color: var(--ink); margin: 2px 0 8px; }
+.wg-equations sub, .wg-equations sup { font-size: 65%; line-height: 0; }
+.wg-detail { font-size: 16px; line-height: 1.35; }
+.wg-rule { margin-top: 12px; color: var(--ink); }
+.wg-read { margin-top: 12px; padding-top: 10px; border-top: 1px solid #dfe4ec; }
+.mem-note { fill: var(--soft); font-size: 18px; }
+
+.write-guide-body.compact { font-size: 15px; padding: 12px 16px; border-radius: 20px; }
+.write-guide-body.compact .wg-title { font-size: 21px; }
+.write-guide-body.compact .wg-diagram { height: 70px; }
+.write-guide-body.compact .wg-equations { font-size: 17px; }
+.write-guide-body.compact .wg-detail { font-size: 15px; }
+.write-guide-body.compact .wg-rule { margin-top: 8px; }
+.write-guide-body.compact .wg-read { margin-top: 8px; padding-top: 8px; }
+.panel svg.wg-diagram { flex: none; }
+
+/* Operation lenses: geometry carries the explanation; a short callout anchors it. */
+.write-motion { font-family: var(--serif); }
+.wm-label { font: 21px var(--serif); fill: var(--ink); }
+.wm-heading { font-size: 27px; }
+.wm-subtitle { font-size: 18px; fill: var(--soft); }
+.wm-number { font-variant-numeric: tabular-nums; }
+.wm-center { text-anchor: middle; }
+.wm-end { text-anchor: end; }
+.wm-dim { fill: var(--muted); font-size: 16px; }
+.wm-axis { stroke: #d5d9e2; stroke-width: 1.2; }
+.wm-cross { stroke-width: 2; }
+.wm-value { stroke: var(--v); }
+.wm-key { stroke: var(--k); }
+.wm-focus { fill: none; stroke: var(--ink); stroke-width: 1.8; }
+.wm-gap { stroke: #9ea8bd; stroke-width: 5; stroke-linecap: round; }
+.wm-target { stroke: var(--v); stroke-width: 2.5; }
+.wm-dot { fill: #3a4fd0; }
+.wm-old-dot { fill: white; stroke: #8b95b2; stroke-width: 1.5; }
+.wm-square { fill: #8199ce; }
+.wm-gradient-bar { fill: var(--v); }
+.wm-part-bar { fill: #8c9ec4; }
+.wm-callout { display: inline-block; padding: 10px 15px; border: 1px solid #e0e5ee; border-radius: 15px 15px 15px 3px; background: #f8fafc; color: var(--soft); font: 18px/1.35 var(--serif); }
+.wm-equation { color: var(--ink); font: 22px/1.4 var(--serif); }
+.wm-equation sub { font-size: 65%; }
+.wm-equation b { font-weight: 600; }
+
+/* Playback scope belongs beside the transport, not in the explanatory canvas. */
+.playback-select { max-width: 120px; margin-left: 8px; padding: 7px 5px; border: 1px solid var(--faint); border-radius: 9px; background: white; color: var(--soft); font: 12px var(--serif); cursor: pointer; }
+.playback-select:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+.scrub .skip-tick { background: transparent; border-left: 1px dashed var(--muted); }
+.scrub .skip-tick span { top: 13px; left: 0; transform: translateX(-50%); }
+
+/* Titans’ overview introduces neural memory; playback explains the update. */
+.write-guide-body.summary > :not(.wg-title):not(.wg-intro) { display: none; }
+.write-guide-body.summary::before { top: calc(50% - 9px); }
+
+.memory-part-label { font: 23px var(--serif); fill: var(--ink); }
+.memory-part-detail { font: 15px var(--serif); fill: var(--soft); }
+
+/* ---------- neuron-level machines (CTM, CMM) ---------- */
+
+.nlm-line { stroke: #d5d9e2; stroke-width: 1.2; }
+.nlm-unit { fill: white; stroke: #b9bfcc; stroke-width: 1.2; }
+.nlm-unit.on { fill: #eff1fd; stroke: var(--ink); stroke-width: 1.8; }
+.nlm-line.on { stroke: var(--ink); }
+.synapse-box { fill: white; stroke: #b9bfcc; stroke-width: 1.3; }
+.synapse-box.on { stroke: var(--ink); stroke-width: 2; }
+.synapse-label { font: 15px var(--serif); fill: var(--soft); pointer-events: none; }
+.chip-text { font: 12px var(--serif); fill: white; pointer-events: none; }
+.thread { stroke-linecap: round; }
+.neuron-bubble::before { top: 70px; }
+.vec.role-gate .bg { fill: #f6f6f8; stroke: #9a9aa3; }
+.vec.role-gate .letter { fill: var(--soft); }
+.vec.role-gate.cached .bg { stroke: transparent; }
+.gate-pct { font: 13px var(--serif); fill: var(--soft); }

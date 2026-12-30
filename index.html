@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Attention Mental Models</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav id="nav" class="nav" aria-label="Methods"></nav>
+
+  <svg id="stage" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid meet" aria-label="Animated self-attention"></svg>
+
+  <div id="caption" class="caption"></div>
+
+  <div id="compare" class="compare" hidden>
+    <div class="panel">
+      <svg id="stageA" viewBox="0 0 760 900" preserveAspectRatio="xMidYMid meet" aria-label="Left method"></svg>
+      <div id="capA" class="pcap"></div>
+    </div>
+    <div class="panel">
+      <svg id="stageB" viewBox="0 0 760 900" preserveAspectRatio="xMidYMid meet" aria-label="Right method"></svg>
+      <div id="capB" class="pcap"></div>
+    </div>
+  </div>
+
+  <div class="bar">
+    <input id="sentence" class="sentence" type="text" spellcheck="false" aria-label="Sentence" />
+    <div id="scrub" class="scrub" role="slider" aria-label="Timeline">
+      <div class="track"></div>
+      <div id="ticks"></div>
+      <div id="fill" class="fill"></div>
+      <div id="head" class="head"></div>
+    </div>
+    <div class="transport">
+      <button id="overview" class="overview-btn" title="Overview (o)" aria-label="Overview">
+        <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg>
+      </button>
+      <button id="back" title="Previous beat (←)" aria-label="Previous beat">
+        <svg viewBox="0 0 24 24"><path d="M17 5 8 12l9 7zM6 5v14" /></svg>
+      </button>
+      <button id="play" class="play" title="Play / pause (space)" aria-label="Play">
+        <svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5l11 7-11 7z" /></svg>
+      </button>
+      <button id="fwd" title="Next beat (→)" aria-label="Next beat">
+        <svg viewBox="0 0 24 24"><path d="M7 5l9 7-9 7zM18 5v14" /></svg>
+      </button>
+      <select id="playback" class="playback-select" aria-label="Playback" title="Choose which tokens to animate">
+        <option value="all">All tokens</option>
+        <option value="ends">First + last</option>
+      </select>
+      <button id="speed" class="speed" title="Speed">1×</button>
+    </div>
+  </div>
+
+  <div id="tip" class="tip" hidden></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
