@@ -49,6 +49,12 @@ Seek to a beat's start + a fraction of its `dur` to inspect sub-phases. A beat's
 7. **Console:** no errors from this page load. The console tool also lists errors "from an earlier page load", which are not current. Reload and re-check if unsure.
 8. **Text audit:** no italic, uppercase or "·". Canonical names. Typographic quotes.
 
+## Guided comparison checks
+
+Run `node tests/guides.mjs` for all ten pair scripts. Open `?compare=mla,dsa&guide=1&token=6` and step or scrub through the chapters, then reverse the two IDs. Check the labels and outlines at the start, middle and end of a chapter, especially while the camera moves.
+
+Try the first and last token and change the input sentence. Verify that the switch restores the original walkthrough cursor and playback mode. From Compare, pick Gated DeltaNet and check that both Mamba-2 and Titans are suggested. Select an unrelated partner and verify that ordinary playback still works with the switch disabled.
+
 ## Practical notes
 
 - **Coordinates:** screenshot pixels are not CSS pixels. To hover something with a mouse tool, get its `getBoundingClientRect()` and scale by (screenshot width / `innerWidth`).

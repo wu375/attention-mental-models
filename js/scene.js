@@ -112,6 +112,13 @@ export function fmtPct(w, decimals = 0) {
   return value + '%';
 }
 
+// Each head takes a turn during the output mix. Guides can pause before
+// the active slice fades without guessing the timing of the other heads.
+export function headPhase(heads, index) {
+  const width = .87 / heads, start = .1 + index * width;
+  return { start, width, active: start + .18 * width, filled: start + .78 * width };
+}
+
 export class Scene {
   // width/height: the world the camera frames (the full stage is 1200 × 900; a compare
   // panel is narrower).
@@ -1078,8 +1085,7 @@ export class Scene {
     o.flag('current', true);
     if (t === 0) this.labels.out.style.opacity = span(p, 0.02, 0.12);
 
-    const start = 0.1;
-    const hw = (0.97 - start) / H;
+    const { start, width: hw } = headPhase(H, 0);
     const fills = [];
     let active = -1;
     let amt = 0;
@@ -1129,7 +1135,7 @@ export class Scene {
     if (!moveOnly) {
       this.hoverCol = info.i ?? null;
       this._highlightColumn(info.i, true);
-      if (info.kind === 'o' && this.canInspect()) this._inspect(info.i);
+      if (info.kind === 'o' && this.canInspect(info.kind)) this._inspect(info.i);
     }
     this.onHover({ ...this.describe(info), clientX: evt.clientX, clientY: evt.clientY });
   }

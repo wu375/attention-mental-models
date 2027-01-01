@@ -319,12 +319,12 @@ export class StateScene extends Scene {
     return LATER_KIND[this.kind]?.[id] ?? LATER[id];
   }
 
-  drawBeat(id, t, p) {
+  drawBeat(id, t, p, matchRange) {
     const result = super.drawBeat(id, t, p);
     this.guide.show(false);
     const on = this.beats.includes(id) && (['decay', 'predict', 'loss', 'gradient', 'append', 'recheck'].includes(id) || this.kind === 'linear' && id === 'mix');
     this.motion.show(on);
-    if (on) this.motion.draw(this.steps[t], id, p);
+    if (on) this.motion.draw(this.steps[t], id, p, matchRange);
     if (this.kind === 'linear' && id === 'append') result.caption = p < .60 ? 'Each value component multiplies every key component to build a matrix' : p < .80 ? 'Add the completed matrix to S, the context memory' : 'Add the key to z, the sum of keys';
     if (this.kind === 'linear' && id === 'mix') result.caption = p < .46 ? 'The query reads a weighted sum from S' : p < .62 ? 'The query reads the total weight from z' : 'Divide to obtain a weighted average';
     if (this.kind === 'gdn' && id === 'append') result.caption = p < .32 ? 'The same β scales every error component: smaller errors make smaller corrections' : productProgress(this.kind, p) < .68 ? 'Each correction component multiplies the key to form a matrix write' : 'Add the correction to the retained memory, without appending another token record';
