@@ -10,7 +10,7 @@ import { lstmNtm } from './lstm-ntm.js';
 import { cmmPctm } from './cmm-pctm.js';
 import { engramTitans, repeatedSuffix } from './engram-titans.js';
 
-// Keep one canonical script per pair. Reversing the panels swaps only the views.
+// Keep one canonical script per pair. Reversing the panels also swaps the endpoint selectors.
 export const guides = [
   { ids: ['mla', 'dsa'], question: 'Which tokens get a full attention score?', script: mlaDsa },
   { ids: ['mamba2', 'gdn'], question: 'What if the state can already predict part of the value?', script: mambaGdn, defaultToken: repeatedToken },
@@ -36,8 +36,15 @@ export function guideTimeline(guide, sides, token) {
   const reversed = sides[0].spec.id !== guide.ids[0];
   const [a, b] = reversed ? [sides[1], sides[0]] : sides;
   const chapters = guide.script(a, b, token);
-  return buildTimeline(chapters.map(({ views, ...chapter }, i) => ({
-    ...chapter, id: 'chapter' + i, t: token, views: reversed ? [views[1], views[0]] : views,
+  const ordered = values => reversed ? [values[1], values[0]] : values;
+  return buildTimeline(chapters.map(({ views, connection, ...chapter }, i) => ({
+    ...chapter,
+    connection: {
+      kind: connection.kind,
+      pick: ordered(connection.pick),
+      label: Array.isArray(connection.label) ? ordered(connection.label).join(' vs. ') : connection.label,
+    },
+    id: 'chapter' + i, t: token, views: ordered(views),
   })));
 }
 

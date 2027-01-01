@@ -4,7 +4,12 @@ import assert from 'node:assert/strict';
 import { compute, makeWeights, memoryAt, variant } from '../js/model.js';
 import { BEAT_ORDER, firstAndLastTimeline } from '../js/timeline.js';
 import { MemoryChart } from '../js/chart.js';
-import { fmtPct } from '../js/scene.js';
+import { fmtPct, Scene } from '../js/scene.js';
+import { guides, guideTimeline } from '../js/guides/index.js';
+import { StateScene } from '../js/state-scene.js';
+import { NeuronScene } from '../js/neuron-scene.js';
+import { CellScene } from '../js/cell-scene.js';
+import { TapeScene } from '../js/tape-scene.js';
 import { LoopScene } from '../js/loop-scene.js';
 import { DsaScene } from '../js/dsa-scene.js';
 import { CompressedScene } from '../js/compressed-scene.js';
@@ -18,6 +23,8 @@ class Element {
   style = {};
   events = {};
   classList = {
+    add: name => this.classList.toggle(name, true),
+    remove: name => this.classList.toggle(name, false),
     contains: name => (this.attrs.class ?? '').split(' ').includes(name),
     toggle: (name, on) => {
       const names = new Set((this.attrs.class ?? '').split(' ').filter(Boolean));
@@ -26,6 +33,14 @@ class Element {
       this.attrs.class = [...names].join(' ');
     },
   };
+  // WriteGuide looks up its title, diagram and other slots in an HTML fragment.
+  querySelector(selector) {
+    const name = selector.slice(1);
+    if (!this.innerHTML?.includes('class="' + name + '"')) return null;
+    const child = new Element(name === 'wg-diagram' ? 'svg' : 'div');
+    this.appendChild(child);
+    return child;
+  }
   appendChild(child) { child.parentNode = this; this.children.push(child); }
   replaceChildren() { this.children = []; }
   set textContent(text) { this.text = String(text); this.replaceChildren(); }
@@ -113,3 +128,41 @@ for (const width of [760, 1200]) {
   }
 }
 console.log(frames + ' SVG frames checked for hover, replay and finite values at both stage widths.');
+
+// Resolve the actual pins in every scene. Sampling backwards also catches
+// selectors that accidentally depend on the previous chapter having run.
+const classes = { ...scenes, mamba2: StateScene, gdn: StateScene, titans: StateScene,
+  lstm: CellScene, ntm: TapeScene, cmm: NeuronScene, pctm: NeuronScene };
+let pins = 0;
+for (const guide of guides) {
+  const pair = guide.ids.map(id => {
+    const spec = variant(id);
+    const Ctor = classes[id] ?? Scene;
+    const sc = new Ctor(new Element('svg'), { width: 760 });
+    sc.load(compute(words, spec, makeWeights(spec)), spec);
+    return sc;
+  });
+  for (const t of [0, 1, 2, 5, 9]) {
+    const tl = guideTimeline(guide, pair, t);
+    for (const seg of tl.segs.reverse()) {
+      seg.views.forEach((v, i) => {
+        const sc = pair[i];
+        sc.drawBeat(v.beat, v.t ?? t, v.to);
+        const targets = [seg.connection.pick[i](sc, v.to)].flat();
+        const context = sc.spec.id + ', token ' + (t + 1) + ', ' + seg.title;
+        assert.ok(targets.length, context);
+        for (const target of targets) {
+          let node = target?.bg ?? target?.g ?? target;
+          while (node && node !== sc.world) {
+            assert.notEqual(node.style.display, 'none', context);
+            assert.notEqual(+node.style.opacity, 0, context);
+            node = node.parentNode;
+          }
+          assert.equal(node, sc.world, context);
+          pins++;
+        }
+      });
+    }
+  }
+}
+console.log(pins + ' comparison pins resolved on their own scene at chapter results.');

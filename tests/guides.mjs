@@ -59,8 +59,17 @@ for (const guide of guides) {
         assert.equal(chapterStop(tl, stop, 1), i + 1 < tl.segs.length ? resultTime(tl.segs[i + 1]) : tl.total);
         assert.ok(s.dur > 0 && s.title && s.caption);
         assert.doesNotMatch(s.title + s.caption, /undefined|NaN|Infinity/);
+        const { label, kind, pick } = s.connection;
+        assert.ok(label && label.length <= 23, label);
+        assert.doesNotMatch(label, /undefined|NaN|Infinity/);
+        assert.ok(['same', 'compare', 'different'].includes(kind), kind);
+        assert.equal(r.connection.label, label.split(' vs. ').reverse().join(' vs. '));
+        assert.equal(r.connection.kind, kind);
+        assert.equal(pick.length, 2);
         assert.equal(s.views.length, 2);
         for (const [j, v] of s.views.entries()) {
+          assert.equal(typeof pick[j], 'function');
+          assert.equal(typeof r.connection.pick[1 - j], 'function');
           assert.ok(v.label && BEAT_ORDER.includes(v.beat), a + ' / ' + b + ' ' + v.beat);
           assert.doesNotMatch(v.label, /undefined|NaN|Infinity/);
           assert.ok(v.from >= 0 && v.from <= v.to && v.to <= 1);

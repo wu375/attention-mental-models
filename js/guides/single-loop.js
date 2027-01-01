@@ -1,4 +1,4 @@
-import { number, tokenName, chapter, hold, view } from './parts.js';
+import { number, tokenName, chapter, hold, view, link } from './parts.js';
 import { memoryAt } from '../model.js';
 import { fmtPct } from '../scene.js';
 
@@ -28,47 +28,63 @@ export function singleLoop(a, b, t = a.steps.length - 1) {
   const result = step => `Output cell ${j + 1} = ${number(step.o[j])}`;
   const cell = (s, p) => p > .88 ? s.O[t].cells[j] : null;
 
+  const weight = s => s.wl[i];
+  const firstShare = (s, u) => u < .32 ? s.K[i] : weight(s);
+  const sameShare = w[i] === loop.passes[1].w[0][i];
+  // Track the weighted copy in Scene.apply_mix until the sum appears.
+  const launch = .36 + i * Math.min(.04, .16 / n);
+  const mix = (s, u, dest) => u <= launch ? s.V[i] : u < .85 ? s.flyers[i] : dest;
+  const finalCell = (s, u) => mix(s, u, s.O[t]).cells[j];
+
   return [
     chapter('Start with the same projections',
       `Both heads use the same matrices for ${token}. They make identical queries and store identical keys and values.`,
       view('append', 'Store one key and value', s => [s.fk, s.fv]),
-      view('append', 'Store the pair in cache 1', pair)),
+      view('append', 'Store the pair in cache 1', pair),
+      link(`Same key at #${n}`, s => s.fk, (s, u) => pair(s, u)[0], 'same')),
 
     chapter('Follow the same first read',
       `The same query meets the same keys. Watch both softmaxes give position ${i + 1} the same share.`,
-      view('softmax', share(single), s => s.wl[i]),
-      view('softmax', share(loop.passes[0]), s => s.wl[i]), 4600),
+      view('softmax', share(single), weight),
+      view('softmax', share(loop.passes[0]), weight), 4600,
+      link(`Same share at #${i + 1}`, firstShare, firstShare, 'same')),
 
     chapter('Compare the first results',
       'Both heads mix the same values with the same weights. Vanilla returns the result. The loop calls it h₁.',
       view('mix', 'Return the output', output),
-      view('read', 'Keep h₁ for another pass', (s, p) => p > .88 ? s.hidden[0].v : null)),
+      view('read', 'Keep h₁ for another pass', (s, p) => p > .88 ? s.hidden[0].v : null),
+      link('Same first mix', (s, u) => mix(s, u, s.O[t]), (s, u) => mix(s, u, s.hidden[0].v), 'same')),
 
     chapter('Feed h₁ back into the same head',
       'Follow h₁ back through the same three matrices. Pass 2 makes a new query, key and value for the same token.',
       done(),
-      view('loop2', 'Reuse the projection weights', feedback(0)), 9300),
+      view('loop2', 'Reuse the projection weights', feedback(0)), 9300,
+      link('Vanilla mix = h₁', output, (s, u) => u < .07 ? s.hidden[0].v : s.input, 'same')),
 
     chapter('Read only the second cache',
       'Cache 1 stays intact. The new query scores only keys made on pass 2, including this token’s own key.',
       done(),
-      view('attend2', `Read ${n} ${n === 1 ? 'key' : 'keys'} from pass 2`, s => s.fq), 4800 + 500 * n),
+      view('attend2', `Read ${n} ${n === 1 ? 'key' : 'keys'} from pass 2`, s => s.fq), 4800 + 500 * n,
+      link(`New key at #${n}`, s => s.K[t], s => s.K[t], 'different')),
 
     chapter('Follow one value into h₂',
       n === 1
         ? 'The only value gets 100% on both passes. Pass 2 made its value from h₁, so the result can still change.'
         : `Compare the weight at position ${i + 1}. Pass 2 mixes its own values to form h₂, the next input for this token.`,
-      hold('mix', share(single), s => s.wl[i]),
-      view('read2', share(loop.passes[1]), (s, p) => p > .88 ? s.hidden[1].v : s.wl[i])),
+      hold('mix', share(single), weight),
+      view('read2', share(loop.passes[1]), (s, p) => p > .88 ? s.hidden[1].v : s.wl[i]),
+      link(`${sameShare ? 'Same' : 'New'} share at #${i + 1}`, weight, weight, sameShare ? 'same' : 'different')),
 
     chapter('Count the cached numbers',
       'Pass 3 feeds h₂ through the same matrices. Here each pass keeps its own key and value per token, tripling cache storage.',
       hold('mix', `1 cache holds ${memoryAt(a.spec, n)} numbers`, s => s.box),
-      view('loop3', `3 caches hold ${memoryAt(b.spec, n)} numbers`, feedback(1)), 9100),
+      view('loop3', `3 caches hold ${memoryAt(b.spec, n)} numbers`, feedback(1)), 9100,
+      link(['1 cache', '3 caches'], s => s.box, s => s.banks.map(bank => bank.box), 'different')),
 
     chapter('Compare the final outputs',
       `Each method returns one vector for ${token}. The loop uses its third mix. Cell ${j + 1} shows the largest difference.`,
       hold('mix', result(single), cell),
-      view('mix', result(loop), cell)),
+      view('mix', result(loop), cell),
+      link(`Output cell ${j + 1}`, cell, finalCell, gaps[j] === 0 ? 'same' : 'different')),
   ];
 }

@@ -10,11 +10,17 @@ Methods are listed in the floating navigator on the left, each with links to its
 
 **Memory**: the cache box fades out at its right end over a half-visible empty slot, where the next token's entry will go. Its name carries a short label: `(grows 8 per token)` for a cache, `(fixed size)` for a fixed-size memory. Hover the box or its name for what each token adds, the running total, and a chart of memory against tokens read, on one scale for every method. The method on stage is blue (both methods when comparing), and the others are faint lines. Fixed-size memories are flat lines. `memoryAt(spec, n)` in `js/model.js` defines each method's line.
 
+## Phone and tablet layout
+
+On small screens the diagram gets the full width. Tap **Methods** to edit the sentence, change methods or start a comparison. Selecting a method or finishing a pair closes the drawer. Tap outside it to dismiss it. On desktop the top-left button hides or restores the navigator.
+
+Portrait stacks the two panels and landscape puts them side by side. Rotating preserves the current token and playback time. The **Guide** switch beside the timeline controls the same lesson as the one in the drawer. Tap **Zoom** and drag within either diagram to inspect details. **Fit** restores automatic framing. During a guide, the camera brings the active rows closer as a chapter settles. If you pan an endpoint off screen, its line disappears until both endpoints are visible.
+
 ## Guided comparisons
 
 Choose **compare**, then one method. The top of the navigator lists partners with a guide. You can still choose any second method. The **Guided comparison** switch below the navigator is enabled for the ten pairs below, in either order.
 
-Turn it on to play a short lesson about one token. A shared caption connects the two panels. Blue outlines identify what to compare, while orange still means attention weight. Each chapter can animate different operations together or hold one panel while the other changes. The previous and next buttons pause on each chapter’s result. Use the token menu or click a word to study the same question at another position. The full prefix is always computed.
+Turn it on to play a short lesson about one token. Both diagrams share one canvas. Follow the blue line from either marked component to the short comparison in the middle. A branch can join several components to one, such as four MHA keys and one shared MQA key. Hollow endpoints flag a difference. Orange still shows attention weight. Each chapter can animate different operations together or hold one panel while the other changes. The previous and next buttons pause on each chapter’s result. Use the token menu or click a word to study the same question at another position. The full prefix is always computed.
 
 Turn the switch off to return to the ordinary comparison at its previous position. With the [local server](#run) running, the links below open paused. Append `&token=3` to follow the third token. As elsewhere in the app, the URL leaves your sentence out.
 
@@ -153,6 +159,9 @@ js/tape-scene.js  TapeScene: NTM's memory rows and soft read/write heads
 js/slot-scene.js SlotScene: Trellis's key and value slot memories
 js/guides/      pair registry, chapter helpers and the ten lesson scripts
 js/guide-player.js  scene timing, matched highlights and close-ups
+js/guide-canvas.js  shared SVG, viewports and measured endpoints
+js/link-path.js     paths between related parts in either orientation
+js/layout.js    responsive stage, navigator drawer and diagram zoom
 js/main.js      controls, scrubber, tooltip
 skill/          how to extend this project: background, design rules, primitives, the recipe for adding an architecture, verification (a Claude skill; SKILL.md is the entry point)
 ```

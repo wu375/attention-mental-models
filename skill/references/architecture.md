@@ -25,8 +25,11 @@ js/ntm-model.js   NTM computation (paper eqs. 2-9, Collier & Beel step order)
 js/write-motion.js WriteMotion: beat-driven outer products, signed prediction gaps, squared loss, update contributions
 js/write-guide.js WriteGuide: computed write snapshots, equations and explanations alongside fixed-size memories
 js/chart.js      MemoryChart: memory vs tokens read, shown in the box hover card
+js/layout.js     compact and wide layouts, gallery visibility, overview bounds and touch zoom
 js/guides/       one registry, shared chapter helpers and one script per supported pair
 js/guide-player.js   timing, cameras and paired highlights for guided comparisons
+js/guide-canvas.js   shared SVG and two live, clipped scene viewports
+js/link-path.js      route each comparison through the space between views
 js/main.js       method selection, compare, navigator, scrubber, keys, tooltip, window.attn
 ```
 
@@ -112,11 +115,17 @@ js/main.js       method selection, compare, navigator, scrubber, keys, tooltip, 
 - Navigator: `buildNav` / `renderNav`. The compare picking state lives in `picking`.
 - `window.attn = { clock, scene, sides, walk, overview, compare }` for inspection and frame export.
 
+## Responsive layout
+
+The phone layout uses the same renderer. Portrait solo views select the existing 760-unit scene geometry. The overview uses the transformed world bounds, then playback restores the original viewBox. When the width changes, rebuild the solo scene from the current steps and redraw at the existing clock time. Comparison scenes stay at 760 units and change orientation through CSS. Keep the drawer controls and the quick guide switch in sync.
+
 ## Guided comparisons
 
-- The same registry in `js/guides/index.js` powers the picker, switch and deep links. A script receives two loaded scenes in canonical order and one zero-based token index. Write captions using method names so reversing the panels only requires swapping the two views.
+- The same registry in `js/guides/index.js` powers the picker, switch and deep links. A script receives two loaded scenes in canonical order and one zero-based token index. Write captions using method names so reversing the panels only requires swapping the two views and endpoint selectors.
 - `startLesson` saves the ordinary timeline, cursor and overview flag once. Choosing another token rebuilds only the chapters. Turning the switch off restores the saved state. Loading a new sentence rebuilds both sets of model steps.
 - Use `chapter`, `view` and `hold` from `parts.js`. Each view samples an existing beat over a specified interval. A focus callback returns the visible SVG nodes or vectors to outline. Use the actual step values for labels, including when the prefix has just one token.
+- End each chapter with `link(label, first, second, kind)` after the optional duration. The selectors receive a scene and local beat progress. Return a visible SVG node or vector, or an array when several components share a counterpart. Use `same` for matching data, `different` for a contrast, and the default `compare` for analogous roles. Use one short shared label or a pair of terms such as `['4 keys', '1 key']` to switch their order with the panels.
+- `guideCanvas` moves the original stages into a single SVG while a guide plays. HTML frames still handle layout and panning. Measure pins in canvas coordinates after the views settle. Keep connector strokes separate from each method’s own data flow.
 - `makePlayer` samples both beats before measuring highlights in screen coordinates. Put shared camera adjustments here, keeping the scene usable in solo playback. Recompute every frame from timeline time so direct seeks work in either direction.
 
 ## Conventions
