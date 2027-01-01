@@ -178,12 +178,10 @@ html, body {
 .matches-list button:hover { text-decoration: underline; }
 .nav-item.partner .nav-mark { color: var(--o); }
 .guide-option {
-  font: 14px/1.35 var(--serif);
   padding: 12px 15px;
   border: 1px solid var(--faint);
   border-radius: 14px;
   background: white;
-  color: var(--soft);
 }
 #guided {
   padding: 0;
@@ -202,7 +200,6 @@ html, body {
 #guided span::after { content: ''; display: block; width: 13px; height: 13px; border-radius: 50%; background: white; }
 #guided[aria-checked=true] span { background: var(--o); }
 #guided[aria-checked=true] span::after { transform: translateX(13px); }
-#guideQuestion { margin-top: 6px; }
 
 /* ---------- overview poster ---------- */
 
@@ -565,9 +562,8 @@ body:not(.mobile-layout) #navHint { font-size: 12px; }
 .mobile-layout .sentence.bad { border-color: #e7a3a3; }
 .mobile-layout .nav-compare, .mobile-layout .matches-list button { min-height: 32px; }
 .mobile-layout .nav-item { min-height: 46px; }
-.mobile-layout .guide-option { padding: 5px 16px 12px; border-width: 1px 0 0; border-radius: 0; }
+.mobile-layout .guide-option { padding: 5px 16px; border-width: 1px 0 0; border-radius: 0; }
 .mobile-layout #guided { min-height: 38px; }
-.mobile-layout #guideQuestion { margin-top: 0; }
 
 .mobile-layout .frame, .mobile-layout .compare {
   position: relative;
@@ -661,7 +657,6 @@ body:not(.mobile-layout) #navHint { font-size: 12px; }
   .mobile-layout .caption, .mobile-layout .pcap, .mobile-layout #lesson { font-size: 14px; padding: 2px 8px 4px; }
   .mobile-layout #lesson > div { display: inline; }
   .mobile-layout #chapterCaption { margin-left: 6px; }
-  .mobile-layout #guideQuestion { display: none; }
 }
 
 /* Positioned HTML inside an SVG foreignObject can ignore the camera scale

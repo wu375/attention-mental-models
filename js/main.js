@@ -288,8 +288,8 @@ function syncGuide() {
   for (const id of ['guided', 'quickGuide']) {
     $(id).disabled = !guide;
     $(id).setAttribute('aria-checked', String(!!lesson));
+    $(id).setAttribute('aria-description', guide?.question ?? 'No guided comparison for this pair.');
   }
-  $('guideQuestion').textContent = guide?.question ?? 'No guided comparison for this pair.';
 }
 
 function toggleGuide() {
