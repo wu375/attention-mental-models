@@ -8,8 +8,17 @@ export function hold(beat, label, focus, at = 1) {
   return view(beat, label, focus, at, at);
 }
 
-export function chapter(title, caption, left, right, dur = 6500) {
-  return { title, caption, views: [left, right], dur };
+// One conceptual relationship per chapter. Pickers resolve the actual visible
+// components of each scene at its own local beat progress, including holds.
+// Use two labels for an ordered contrast. They follow their panels on swap.
+export function link(label, first, second, kind = 'compare') {
+  return { label, kind, pick: [first, second] };
+}
+
+export function chapter(title, caption, left, right, duration, connection) {
+  const timed = typeof duration === 'number';
+  return { title, caption, views: [left, right], dur: timed ? duration : 6500,
+    connection: timed ? connection : duration };
 }
 
 // Preserve the sign and magnitude of small contributions in the compact labels.

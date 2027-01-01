@@ -1,3 +1,4 @@
+import { initLayout, fitIntro, fitOverview, tightenPlots, soloWidth, closeDrawer, drawerOpen, setZoom } from './layout.js';
 import { DsaScene } from './dsa-scene.js';
 import { LoopScene } from './loop-scene.js';
 import { CompressedScene } from './compressed-scene.js';
@@ -11,6 +12,7 @@ import { TapeScene } from './tape-scene.js';
 import { Clock, locate, buildTimeline, BEAT_ORDER, firstAndLastTimeline, remapPlaybackTime, skipFrame } from './timeline.js';
 import { MemoryChart } from './chart.js';
 import { guideFor, guideTimeline, partners } from './guides/index.js';
+import { guideCanvas } from './guide-canvas.js';
 import { makePlayer, chapterStop, resultTime } from './guide-player.js';
 import { tokenize, makeWeights, compute, VARIANTS, GROUPS, variant, fullName } from './model.js';
 
@@ -53,24 +55,27 @@ const hooks = () => ({
   redraw: () => clock.seek(clock.time),
 });
 // One scene per stage; it is replaced when a method from the other family is loaded.
-const STAGES = { single: [$('stage'), {}], a: [$('stageA'), { width: 760 }], b: [$('stageB'), { width: 760 }] };
+const STAGES = { single: [$('stage'), { get width() { return soloWidth(); } }], a: [$('stageA'), { width: 760 }], b: [$('stageB'), { width: 760 }] };
 const SCENES = {
   dsa: DsaScene, compressed: CompressedScene, loop: LoopScene, engram: EngramScene,
   state: StateScene, neurons: NeuronScene, slots: SlotScene, cell: CellScene, tape: TapeScene,
 };
 function sceneFor(old, stage, v) {
   const Cls = SCENES[v.family] ?? Scene;
-  if (old instanceof Cls && old.constructor === Cls) return old;
-  old?.world.remove();
   const [svg, opts] = STAGES[stage];
+  if (old?.constructor === Cls && old.W === opts.width) return old;
+  old?.world.remove();
+  svg.setAttribute('viewBox', `0 0 ${opts.width} 900`);
   return new Cls(svg, { ...hooks(), ...opts });
 }
 let scene = sceneFor(null, 'single', spec);
 // compare panels frame a narrower world
 const sides = [sceneFor(null, 'a', VARIANTS[0]), sceneFor(null, 'b', VARIANTS[0])];
-const renderLesson = makePlayer(['A', 'B'].map(id => ({
+const panels = ['A', 'B'].map(id => ({
   svg: $('stage' + id), name: $('method' + id), label: $('label' + id),
-})), $('chapterTitle'), $('chapterCaption'), $('chapterIndex'));
+}));
+const canvas = guideCanvas($('guideCanvas'), panels, () => draw(clock.time));
+const renderLesson = makePlayer(panels, $('chapterTitle'), $('chapterCaption'), $('chapterIndex'), canvas);
 
 const clock = new Clock(draw, updateUI);
 // memory against tokens read; shown in the hover card of a cache or state box
@@ -85,7 +90,7 @@ function setCaption(node, { caption: text, captionOpacity }) {
 
 function draw(time) {
   if (lesson && $('lesson').hidden !== overview) syncGuide();
-  if (lesson && !overview) renderLesson(sides, clock.tl, time);
+  if (lesson && !overview) renderLesson(sides, clock.tl, time, tightenPlots());
   else if (mode === 'compare') drawCompare(time);
   else {
     scene.world.style.opacity = 1;
@@ -94,6 +99,7 @@ function draw(time) {
       const { seg, p } = locate(clock.tl, time);
       setCaption(caption, drawPlaybackBeat(scene, seg, p));
     }
+    fitOverview(scene, overview);
   }
   memory.progress((mode === 'compare' ? sides : [scene]).map((sc) => sc.memN));
 }
@@ -101,6 +107,7 @@ function draw(time) {
 // In compare, one side can have fewer steps (a CTM thinks for a fixed number of ticks):
 // past its last step it holds its final frame.
 function drawBeatClamped(sc, id, t, p) {
+  if (id === 'intro' || (id === 'focus' && t === 0)) fitIntro(sc);
   if (t > sc.T - 1) return sc.drawBeat('outro', sc.T - 1, 1);
   return sc.drawBeat(id, t, p);
 }
@@ -192,8 +199,11 @@ const stepsFor = (v) => compute(words, v, makeWeights(v));
 
 // Open one method on the full stage, on its overview.
 function selectMethod(id) {
+  closeDrawer();
+  setZoom(false);
   guide = lesson = null;
   mode = 'single';
+  $('solo').hidden = false;
   spec = variant(id);
   clock.pause();
   overview = true;
@@ -204,6 +214,8 @@ function selectMethod(id) {
 }
 
 function enterCompare(a, b) {
+  closeDrawer();
+  setZoom(false);
   lesson = null;
   guide = guideFor(a, b);
   mode = 'compare';
@@ -259,6 +271,10 @@ function stopLesson() {
 function syncGuide() {
   const active = !!lesson && !overview;
   $('compare').classList.toggle('guided', active);
+  canvas.mount(active);
+  if (!active) {
+    for (const id of ['stageA', 'stageB']) $(id).setAttribute('viewBox', '0 0 760 900');
+  }
   $('lesson').hidden = !active;
   $('playback').hidden = !!lesson;
   $('focusToken').hidden = !lesson;
@@ -268,21 +284,38 @@ function syncGuide() {
     $(id).setAttribute('aria-label', action);
     $(id).title = action + ' (' + arrow + ')';
   }
-  $('guided').disabled = !guide;
-  $('guided').setAttribute('aria-checked', String(!!lesson));
+  $('quickGuide').hidden = mode !== 'compare';
+  for (const id of ['guided', 'quickGuide']) {
+    $(id).disabled = !guide;
+    $(id).setAttribute('aria-checked', String(!!lesson));
+  }
   $('guideQuestion').textContent = guide?.question ?? 'No guided comparison for this pair.';
 }
 
-$('guided').addEventListener('click', () => lesson ? stopLesson() : startLesson(undefined, true));
+function toggleGuide() {
+  closeDrawer();
+  setZoom(false);
+  if (lesson) stopLesson();
+  else startLesson(undefined, true);
+}
+$('guided').addEventListener('click', toggleGuide);
+$('quickGuide').addEventListener('click', toggleGuide);
 $('focusToken').addEventListener('change', e => startLesson(Number(e.target.value), clock.playing));
-window.addEventListener('resize', () => {
-  if (lesson && !overview) draw(clock.time);
-});
+
+function reframe() {
+  if (mode === 'compare') updatePanelLabels();
+  if (mode === 'single' && scene.W !== soloWidth()) {
+    const steps = scene.steps;
+    scene = sceneFor(scene, 'single', spec);
+    scene.load(steps, spec);
+  }
+  draw(clock.time);
+}
 
 function afterLoad() {
   const comparing = mode === 'compare';
   $('compare').hidden = !comparing;
-  $('stage').style.display = comparing ? 'none' : '';
+  $('solo').hidden = comparing;
   caption.style.display = comparing ? 'none' : '';
   syncGuide();
   tip.hidden = true;
@@ -348,6 +381,7 @@ function onItem(id) {
     } else renderNav();
     return;
   }
+  closeDrawer();
   if (mode === 'single' && id === spec.id) showOverview();
   else selectMethod(id);
 }
@@ -412,6 +446,16 @@ function buildNav() {
   });
 }
 
+function updatePanelLabels() {
+  const stacked = getComputedStyle($('compare')).flexDirection === 'column';
+  const labels = stacked ? ['top', 'bottom'] : ['left', 'right'];
+  for (const [i, id] of ['A', 'B'].entries()) {
+    $('stage' + id).setAttribute('aria-label', labels[i] + ' method');
+    const mark = $('nav').querySelector(`[data-id="${pair[i].id}"] .nav-mark`);
+    mark.textContent = labels[i];
+  }
+}
+
 function renderNav() {
   const nav = $('nav');
   const first = picking?.[0];
@@ -444,9 +488,10 @@ function renderNav() {
     item.classList.toggle('on', !!on);
     const partner = related.includes(id);
     item.classList.toggle('partner', partner);
-    item.querySelector('.nav-mark').textContent = picked ? String(picking.indexOf(id) + 1) : side >= 0 ? (side ? 'right' : 'left') : partner ? 'guided' : '';
-    if (on) item.scrollIntoView({ block: picking ? 'center' : 'nearest' });
+    item.querySelector('.nav-mark').textContent = picked ? String(picking.indexOf(id) + 1) : partner ? 'guided' : '';
+    if (on && !$('gallery').hidden) item.scrollIntoView({ block: picking ? 'center' : 'nearest' });
   }
+  if (mode === 'compare') updatePanelLabels();
 }
 
 // ---------- transport ----------
@@ -526,8 +571,13 @@ $('sentence').addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && drawerOpen()) {
+    if (picking) cancelPicking();
+    else closeDrawer();
+    return;
+  }
   if (e.target.matches?.('input, select')) return;
-  if (e.key === ' ' && e.target === $('guided')) return;
+  if (e.key === ' ' && e.target.matches?.('#guided, #quickGuide, #methods, #zoom, .nav button')) return;
   if (e.key === ' ') {
     e.preventDefault();
     walk(() => clock.toggle());
@@ -576,6 +626,7 @@ function showTip(info) {
 $('sentence').value = DEFAULT;
 words = tokenize(DEFAULT).words;
 buildNav();
+initLayout(reframe, canvas.centerLinks);
 const cmp = (params.get('compare') || '').split(',').filter((id) => VARIANTS.some((v) => v.id === id));
 if (cmp.length === 2 && cmp[0] !== cmp[1]) {
   enterCompare(cmp[0], cmp[1]);

@@ -1,4 +1,4 @@
-import { chapter, hold, number, tokenName, view } from './parts.js';
+import { chapter, hold, link, number, tokenName, view } from './parts.js';
 import { fmtPct } from '../scene.js';
 
 // Compare actual phrases. Distinct phrases can collide in the tiny hash tables.
@@ -37,41 +37,66 @@ export function engramTitans(a, b, t = repeatedSuffix(a.steps.map(s => s.word)))
   const rows = s => s.heads.map(head => head.mark);
   const num = x => number(x, 2);
 
+  // Revisit the first pair lookup and the largest prediction gap after the update.
+  const row = s => s.heads[0].mark;
+  const lookupRow = (s, u) => u < .20 ? s.guideRows[0].name : row(s);
+  const prediction = (s, u) => u < .04 ? s.fk : u < .42 + i * .025
+    ? s.motion.matchLegend : s.motion.rails[i].dot;
+  const value = (s, u) => u < .34 ? row(s) : u < .80 ? s.e : s.v;
+  const loss = (s, u) => {
+    if (u < .04) return s.pred.cells[i];
+    if (u < .12) return s.motion.rails[i].dot;
+    if (u < .35) return n.err[i] === 0 ? s.motion.lossSum : s.motion.squares[i].box;
+    return u < .64 + i * .018 ? s.motion.squares[i].value : s.motion.lossSum;
+  };
+  const gateSignal = (s, u) => u < .22 ? s.k : u < .54 ? s.sweep : u < .62 ? s.score : s.gauge;
+  const weight = (s, u) => u < .04 ? s.net.g : s.motion.weightValue;
+  const check = (s, u) => u < .04 ? s.pred.cells[i] : s.motion.rails[i].dot;
+  const residual = (s, u) => u < .48 ? s.gated : u < .97 ? s.result : s.O[t];
+  const read = (s, u) => u < .56 ? s.fq : u < .97 ? s.out : s.O[t];
+
   return [
     chapter('What does the token supply?',
       `At ${tokenName(a.steps, t)}, Engram groups recent token IDs. Titans makes a key, a target value and a query.`,
       view('append', t < 2 ? 'Pad missing IDs with zeros' : 'Take the last 2 and 3 IDs',
         (s, p) => p > .62 ? s.numbers.map(item => item.g) : null),
-      view('project', 'Save q for the final read', (s, p) => p > .55 ? [s.fq, s.fk, s.fv] : null)),
+      view('project', 'Save q for the final read', (s, p) => p > .55 ? [s.fq, s.fk, s.fv] : null),
+      link(['token ID', 'key k'], s => s.numbers[2].g, s => s.fk, 'different')),
 
     chapter('Look up rows or predict a value',
       lookup,
       view('hash', `Rows ${e.addresses.join(', ')}`, (s, p) => p > .85 ? rows(s) : null),
-      view('predict', `Line ${i + 1} gap = ${num(n.err[i])}`, line, 0, .90), 7600),
+      view('predict', `Line ${i + 1} gap = ${num(n.err[i])}`, line, 0, .90), 7600,
+      link(['row', 'prediction'], lookupRow, prediction, 'different')),
 
     chapter('Where does the value come from?',
       'Engram projects the four joined rows into a key and value. Titans sums the squared prediction errors to get its loss.',
       view('read', 'Project the joined rows into k, v', (s, p) => p > .90 ? [s.k, s.v] : p > .60 ? s.e : null),
-      view('loss', `Loss = ${num(n.loss)}`, (s, p) => p > .74 ? s.motion.lossSum : null, 0, .90)),
+      view('loss', `Loss = ${num(n.loss)}`, (s, p) => p > .74 ? s.motion.lossSum : null, 0, .90),
+      link(['value', 'loss'], value, loss, 'different')),
 
     chapter('How much should change?',
       'Engram compares context h with its key to scale the value. Titans traces the loss back to each memory weight.',
       view('gate', gate, (s, p) => p > .64 ? s.gauge : p > .22 ? [s.h, s.k] : null),
-      view('gradient', 'Find each weight’s gradient', null, 0, .90), 7900),
+      view('gradient', 'Find each weight’s gradient', null, 0, .90), 7900,
+      link(['gate', 'gradient'], gateSignal, weight, 'different')),
 
     chapter('What changes at inference?',
       'Engram keeps its learned tables fixed. Titans updates its memory weights using the gradient, momentum and decay.',
       hold('gate', 'The gate scales a copy', s => [s.v, s.gated]),
-      view('append', 'Update both layers', (s, p) => p > .78 ? s.motion.weightValue : null, 0, .90), 7800),
+      view('append', 'Update both layers', (s, p) => p > .78 ? s.motion.weightValue : null, 0, .90), 7800,
+      link(['fixed', 'updated'], s => s.heads[0].grid.cells[e.addresses[0]][0], weight, 'different')),
 
     chapter('Check the same input again',
       'The same IDs always select the same rows. Titans checks the same key after one update. Its loss can rise or fall.',
       hold('gate', 'Table rows stay unchanged', rows),
-      view('recheck', `Final loss ${num(n.loss)} → ${num(n.lossAfter)}`, line, 0, .90)),
+      view('recheck', `Final loss ${num(n.loss)} → ${num(n.lossAfter)}`, line, 0, .90),
+      link(['same row', 'new M(k)'], row, check)),
 
     chapter('Read the result',
       'Engram adds the gated value to h. Titans sends the saved query through the updated network without another write.',
       view('mix', 'Add h + αv', (s, p) => p < .48 ? [s.h, s.gated] : p < .97 ? s.result : s.O[t]),
-      view('mix', 'Read with q', (s, p) => p < .56 ? s.fq : p < .97 ? s.out : s.O[t])),
+      view('mix', 'Read with q', read),
+      link(['h + αv', 'M(q)'], residual, read, 'different')),
   ];
 }

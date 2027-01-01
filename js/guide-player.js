@@ -1,3 +1,4 @@
+import { targetNode } from './guide-canvas.js';
 import { el, lerpCam } from './svg.js';
 import { locate, span } from './timeline.js';
 
@@ -15,11 +16,9 @@ export function chapterStop(tl, time, direction) {
 
 // Outlines live outside the camera so their stroke is consistent even when one
 // scene zooms in. Measure the actual rendered nodes, including nested transforms.
-function bounds(node, svg, camera) {
-  if (!node || !svg.contains(node)) return null;
-  for (let e = node; e && e !== svg; e = e.parentNode) {
-    if (e.style.display === 'none' || (e.style.opacity && +e.style.opacity < .1)) return null;
-  }
+function bounds(target, svg, camera) {
+  const node = targetNode(target, svg);
+  if (!node) return null;
   const r = node.getBoundingClientRect();
   if (!r.width || !r.height) return null;
   // A row of prediction dots has very little clearance to the next row.
@@ -36,7 +35,7 @@ function mark(layer, targets, strength) {
   const svg = layer.ownerSVGElement;
   const camera = svg.getScreenCTM();
   const boxes = camera ? [targets].flat().map(target =>
-    bounds(target?.bg ?? target?.g ?? target, svg, camera)).filter(Boolean) : [];
+    bounds(target, svg, camera)).filter(Boolean) : [];
   while (layer.children.length < boxes.length) el('rect', { rx: 9 }, layer);
   for (const [i, node] of Array.from(layer.children).entries()) {
     node.style.display = boxes[i] ? '' : 'none';
@@ -58,9 +57,26 @@ function alignProjections(sc, t, zoom) {
   sc.camera.set(lerpCam(sc.camera.state, focus, zoom));
 }
 
-export function makePlayer(panels, title, caption, step) {
+// Close in on the active rows as the comparison settles. Keep the full
+// horizontal extent so a distant token is still visible on either side.
+function frameResult(svg, targets, amount) {
+  const camera = svg.getScreenCTM();
+  const boxes = amount && camera ? targets.map(t => bounds(t, svg, camera)).filter(Boolean) : [];
+  let top = 0, height = 900;
+  if (boxes.length) {
+    const lo = Math.min(...boxes.map(b => b.y));
+    const hi = Math.max(...boxes.map(b => b.y + b.height));
+    const h = Math.min(900, Math.max(490, hi - lo + 94));
+    height -= (900 - h) * amount;
+    top = Math.min(900 - h, Math.max(0, (lo + hi - h) / 2)) * amount;
+  }
+  const box = [0, top, 760, height].join(' ');
+  if (svg.getAttribute('viewBox') !== box) svg.setAttribute('viewBox', box);
+}
+
+export function makePlayer(panels, title, caption, step, canvas) {
   const layers = panels.map(({ svg }) => el('g', { class: 'guide-focus', 'aria-hidden': true }, svg));
-  return function render(sides, tl, time) {
+  return function render(sides, tl, time, tight = false) {
     const { seg, i, p } = locate(tl, time);
     write(title, seg.title);
     write(step, (i + 1) + ' / ' + tl.segs.length);
@@ -73,6 +89,7 @@ export function makePlayer(panels, title, caption, step) {
       ? Math.max(...sides.map(sc => sc.motion.scales.match)) : undefined;
     const classic = sides.every(sc => sc.spec.group === 'classic');
     const align = sides.every(sc => sc.multi);
+    const plots = [];
     const progress = seg.views.map((v, j) => {
       const sc = sides[j];
       const u = v.from + (v.to - v.from) * phase;
@@ -101,19 +118,36 @@ export function makePlayer(panels, title, caption, step) {
         const correction = sc.kind === 'gdn' && v.beat === 'append' && v.to <= .32;
         const plot = ['decay', 'predict', 'recheck', 'loss', 'gradient'].includes(v.beat)
           || (sc.kind === 'titans' && v.beat === 'append');
-        const zoom = correction || plot
+        plots[j] = correction || plot;
+        const zoom = plots[j]
           ? span(u, .08, correction ? .13 : .23) * (1 - span(u, .93, .99)) * (1 - span(p, .84, .99)) : 0;
         sc.world.classList.toggle('detail', zoom >= .14);
         sc.motion.magnify(zoom);
+        // On phones the magnified plot can fill the otherwise empty margins.
+        // Match its framing to the same easing as the plot itself.
+        if (!plots[j]) return u;
+        const crop = tight ? span(zoom, .55, 1) : 0;
+        const box = [28 * crop, 190 * crop, 760 - 56 * crop, 900 - 320 * crop].join(' ');
+        if (panel.svg.getAttribute('viewBox') !== box) panel.svg.setAttribute('viewBox', box);
       }
       return u;
     });
+    const endpoints = seg.connection.pick.map((pick, i) => pick(sides[i], progress[i]));
+    const slots = canvas.layout();
     seg.views.forEach((v, j) => {
       const layer = layers[j];
       // The scene may have been replaced in this panel since our last draw.
       if (layer.nextSibling) panels[j].svg.appendChild(layer);
       const targets = v.focus?.(sides[j], progress[j]);
+      const sc = sides[j];
+      if (!plots[j]) {
+        const close = tight && !sc.world.classList.contains('window-detail') && v.beat !== 'project';
+        const amount = close ? span(p, .52, .80) * (i === tl.segs.length - 1 ? 1 : 1 - span(p, .9, 1)) : 0;
+        const heading = v.beat === 'index' ? sc.detailTitle : null;
+        frameResult(panels[j].svg, [targets, endpoints[j], heading].flat(), amount);
+      }
       mark(layer, targets, .55 + .45 * span(p, 0, .12));
     });
+    canvas.draw(seg.connection, endpoints, slots, p);
   };
 }
