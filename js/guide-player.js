@@ -88,7 +88,11 @@ export function makePlayer(panels, title, caption, step, canvas) {
     const range = sides.every(sc => sc.delta)
       ? Math.max(...sides.map(sc => sc.motion.scales.match)) : undefined;
     const classic = sides.every(sc => sc.spec.group === 'classic');
-    const align = sides.every(sc => sc.multi);
+    // Match the projection close-ups even for different head counts. A
+    // guide may replay the write of an earlier token on either side.
+    const projecting = chapter => chapter?.views.every(v => v.beat === 'project');
+    const bothProject = projecting(seg);
+    const leavingSplit = projecting(tl.segs[i - 1]);
     const plots = [];
     const progress = seg.views.map((v, j) => {
       const sc = sides[j];
@@ -108,8 +112,10 @@ export function makePlayer(panels, title, caption, step, canvas) {
         const focus = { cx: (x0 + x1) / 2 + 25, cy: sc.MY, s: 1.38 };
         sc.camera.set(lerpCam(sc.camOverview(), focus, zoom));
       }
-      if (align) alignProjections(sc, seg.t, v.beat === 'project' ? 1
-        : v.beat === 'append' ? 1 - span(p, 0, .23) : 0);
+      if (!classic) {
+        const zoom = bothProject ? 1 : leavingSplit && v.beat === 'append' ? 1 - span(p, 0, .23) : 0;
+        alignProjections(sc, v.t ?? seg.t, zoom);
+      }
       if (classic) {
         sc.camera.set(sc.camOverview());
         alignProjections(sc, seg.t, i === 0 ? span(u, .30, .52) : i === 1 ? 1 - span(p, 0, .18) : 0);
@@ -118,9 +124,14 @@ export function makePlayer(panels, title, caption, step, canvas) {
         const correction = sc.kind === 'gdn' && v.beat === 'append' && v.to <= .32;
         const plot = ['decay', 'predict', 'recheck', 'loss', 'gradient'].includes(v.beat)
           || (sc.kind === 'titans' && v.beat === 'append');
-        plots[j] = correction || plot;
-        const zoom = plots[j]
-          ? span(u, .08, correction ? .13 : .23) * (1 - span(u, .93, .99)) * (1 - span(p, .84, .99)) : 0;
+        // The linear read spans several chapters. Follow the numerator
+        // and denominator together, then return as the output flies up.
+        const linearRead = sc.kind === 'linear' && v.beat === 'mix';
+        const zoom = linearRead ? span(u, .37, .44) * (1 - span(u, .62, .69))
+          : correction || plot
+            ? span(u, .08, correction ? .13 : .23) * (1 - span(u, .93, .99)) * (1 - span(p, .84, .99))
+            : 0;
+        plots[j] = correction || plot || zoom > 0;
         sc.world.classList.toggle('detail', zoom >= .14);
         sc.motion.magnify(zoom);
         // On phones the magnified plot can fill the otherwise empty margins.

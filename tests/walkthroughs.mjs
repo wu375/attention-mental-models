@@ -131,7 +131,7 @@ console.log(frames + ' SVG frames checked for hover, replay and finite values at
 
 // Resolve the actual pins in every scene. Sampling backwards also catches
 // selectors that accidentally depend on the previous chapter having run.
-const classes = { ...scenes, mamba2: StateScene, gdn: StateScene, titans: StateScene,
+const classes = { ...scenes, linear: StateScene, mamba2: StateScene, gdn: StateScene, titans: StateScene,
   lstm: CellScene, ntm: TapeScene, cmm: NeuronScene, pctm: NeuronScene };
 let pins = 0;
 for (const guide of guides) {
@@ -142,14 +142,24 @@ for (const guide of guides) {
     sc.load(compute(words, spec, makeWeights(spec)), spec);
     return sc;
   });
-  for (const t of [0, 1, 2, 5, 9]) {
+  for (const t of words.keys()) {
     const tl = guideTimeline(guide, pair, t);
     for (const seg of tl.segs.reverse()) {
       seg.views.forEach((v, i) => {
         const sc = pair[i];
-        sc.drawBeat(v.beat, v.t ?? t, v.to);
-        const targets = [seg.connection.pick[i](sc, v.to)].flat();
         const context = sc.spec.id + ', token ' + (t + 1) + ', ' + seg.title;
+        // During the handoff to the bank the guide needs a visible endpoint
+        // on either side of the midpoint of the crossfade.
+        const token = v.t ?? t;
+        if (v.beat === 'compress' && v.from < .9 && v.to >= .94 && sc.steps[token].write) {
+          for (const u of [.90, .915, .92, .94]) {
+            sc.drawBeat(v.beat, token, u);
+            const pin = seg.connection.pick[i](sc, u);
+            assert.ok(+pin.g.style.opacity >= .49, context + ' at ' + u);
+          }
+        }
+        sc.drawBeat(v.beat, token, v.to);
+        const targets = [seg.connection.pick[i](sc, v.to)].flat();
         assert.ok(targets.length, context);
         for (const target of targets) {
           let node = target?.bg ?? target?.g ?? target;

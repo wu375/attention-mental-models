@@ -26,6 +26,8 @@ for (const vertical of [true, false]) {
     const connect = (boxes, blocks = []) => routes(boxes, slot, blocks, vertical, sign, ...center);
     const cell = { x: 122, y: 76, w: 6, h: 6 };
     const heads = Array.from({ length: 4 }, (_, i) => ({ ...cell, y: cell.y + 11 * i }));
+    // In portrait the four query pins should fan away from the adjacent keys.
+    if (vertical) assert.ok(connect(heads).every(pin => pin.x < cell.x));
     const caches = Array.from({ length: 3 }, (_, i) => ({ ...cell, x: 40 + 90 * i, w: 68, h: 100 }));
     for (const boxes of [[cell], heads, caches]) {
       const paths = connect(boxes);

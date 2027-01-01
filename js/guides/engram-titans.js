@@ -1,34 +1,14 @@
 import { chapter, hold, link, number, tokenName, view } from './parts.js';
 import { fmtPct } from '../scene.js';
-
-// Compare actual phrases. Distinct phrases can collide in the tiny hash tables.
-function previous(words, t, size) {
-  const suffix = words.slice(t + 1 - size, t + 1);
-  for (let i = t - 1; i >= size - 1; i--) {
-    if (suffix.every((word, j) => words[i + 1 - size + j] === word)) return i;
-  }
-  return -1;
-}
-
-// Prefer a repeat that reproduces all four rows, then one that repeats two.
-export function repeatedSuffix(words) {
-  for (const size of [3, 2]) {
-    for (let t = words.length - 1; t >= size; t--) {
-      if (previous(words, t, size) >= 0) return t;
-    }
-  }
-  return words.length - 1;
-}
+import { earlierPhrase, repeatedSuffix } from './engram.js';
 
 // Cheng et al. (arXiv:2601.07372, eqs. 1–4), Behrouz et al. (arXiv:2501.00663, eqs. 12–15).
 export function engramTitans(a, b, t = repeatedSuffix(a.steps.map(s => s.word))) {
   const e = a.steps[t], n = b.steps[t];
-  const words = a.steps.map(s => s.window[2].name);
-  const triple = previous(words, t, 3);
-  const prior = triple >= 0 ? triple : previous(words, t, 2);
+  const { i: prior, size } = earlierPhrase(a.steps, t);
   const lookup = prior < 0
     ? 'Engram hashes each phrase twice to select four rows. Titans uses the key to predict the target value.'
-    : `The ${triple >= 0 ? 'triple' : 'pair'} ending at #${prior + 1} picks ${triple >= 0 ? 'all four' : 'the first two'} rows again. Titans predicts the value using its current weights.`;
+    : `The ${size === 3 ? 'triple' : 'pair'} ending at #${prior + 1} picks ${size === 3 ? 'all four' : 'the first two'} rows again. Titans predicts the value using its current weights.`;
   const gate = prior < 0 ? `Pass ${fmtPct(e.gate, 1)} of the value`
     : `Gate #${prior + 1} ${fmtPct(a.steps[prior].gate, 1)} → #${t + 1} ${fmtPct(e.gate, 1)}`;
   const gaps = n.err.map(Math.abs);
