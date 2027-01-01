@@ -38,6 +38,8 @@ export class WriteMotion {
     this.scale = Math.min(1, width / 520);
     this.x = x + Math.max(0, (width - 520) / 2); this.y = y;
     this.memory = memory;
+    this.backdrop = el('rect', { x: -100, y: -100, width: 960, height: 1100, fill: 'white', 'pointer-events': 'none' }, parent);
+    visible(this.backdrop, false);
     this.g = el('g', { class: 'write-motion', transform: `translate(${this.x},${y}) scale(${this.scale})` }, parent);
     this.heading = label(this.g, 0, 0, '', 'wm-heading');
     this.subtitle = label(this.g, 0, 28, '', 'wm-subtitle');
@@ -147,7 +149,22 @@ export class WriteMotion {
     this.panes = [this.gridPane, this.matchPane, this.lossPane, this.weightPane, this.readPane, this.retentionPane, this.correctionPane];
   }
 
-  show(on) { visible(this.g, on); }
+  show(on) {
+    visible(this.backdrop, false);
+    visible(this.g, on);
+  }
+
+  // In a guided comparison the two auxiliary plots can be the entire lesson.
+  // Bring the original plot to the center of its 760-unit panel, then return it.
+  magnify(amount) {
+    if (!amount) return;
+    visible(this.backdrop, true);
+    this.backdrop.style.opacity = Math.min(1, amount / .14);
+    const x = this.x + (55 - this.x) * amount;
+    const y = this.y + (220 - this.y) * amount;
+    const scale = this.scale + (1.25 - this.scale) * amount;
+    this.g.setAttribute('transform', `translate(${x},${y}) scale(${scale})`);
+  }
   text(title, subtitle, note, equation) {
     this.equation.style.opacity = 1;
     this.heading.textContent = title;
@@ -156,7 +173,7 @@ export class WriteMotion {
     // Do not rebuild the equation on every animation frame.
     if (this.equation.innerHTML !== equation) this.equation.innerHTML = equation;
   }
-  draw(s, phase, p) {
+  draw(s, phase, p, matchRange = this.scales.match) {
     this.show(true);
     const arrive = span(p, 0, .10), depart = 1 - span(p, .97, 1);
     this.g.style.opacity = arrive * depart;
@@ -174,8 +191,8 @@ export class WriteMotion {
       }
     }
     else if (phase === 'append' && this.kind !== 'titans') this.product(s, p);
-    else if (phase === 'predict' || phase === 'recheck') this.match(s, phase, p);
-    else if (phase === 'loss') this.loss(s, p);
+    else if (phase === 'predict' || phase === 'recheck') this.match(s, phase, p, matchRange);
+    else if (phase === 'loss') this.loss(s, p, matchRange);
     else if (phase === 'gradient' || phase === 'append') this.weight(s, phase, p);
     else { this.show(false); }
   }
@@ -287,14 +304,13 @@ export class WriteMotion {
       p < .30 ? '' : p < .46 ? 'S q = Σ vᵢ (kᵢᵀq)' : 'output = <b>S q</b> / <b>(zᵀq)</b>');
     this.equation.style.opacity = p < .46 ? span(p, .30, .35) : span(p, .46, .51);
   }
-  match(s, phase, p) {
+  match(s, phase, p, range) {
     visible(this.matchPane, true);
     this.matchPane.style.opacity = 1;
     const check = phase === 'recheck', move = check ? span(p, .42, .76) : 0;
     this.matchLegend.textContent = check ? '○ before     ● prediction     │ target v' : '● prediction     │ target v';
     const after = s.predAfter;
     const values = check ? lerpArr(s.pred, after, move) : s.pred;
-    const range = this.scales.match;
     const pos = v => 255 + v / range * 185;
     const targetReveal = check ? 1 : span(p, .56, .72);
     this.rails.forEach((r, i) => {
@@ -312,13 +328,12 @@ export class WriteMotion {
       check ? `Squared error: ${n(s.loss)} → ${n(loss)}.${this.kind === 'gdn' ? ` Unit-length key: β closes ${pct(s.beta)} of each gap.` : ' This is a check, not another learning step.'}` : 'The value from this same token supplies the target. Each line shows the mismatch.',
       this.kind === 'titans' ? (check ? 'prediction after = M<sub>W new</sub>(k)' : 'prediction = M<sub>W old</sub>(k) &nbsp; ; &nbsp; e = v − M(k)') : (check ? 'S new k = S′k + β (v − S′k)' : 'prediction = S′k &nbsp; ; &nbsp; e = v − S′k'));
   }
-  loss(s, p) {
+  loss(s, p, railRange) {
     // Preserve the preceding number-line geometry, then carry each gap into
     // its own square. The six numbers keep their identities through the move.
-    this.match(s, 'predict', 1);
+    this.match(s, 'predict', 1, railRange);
     this.matchPane.style.opacity = 1 - span(p, .06, .20);
     visible(this.lossPane, true);
-    const railRange = this.scales.match;
     const railX = v => 255 + v / railRange * 185;
     const range = this.scales.error;
     let sum = 0;

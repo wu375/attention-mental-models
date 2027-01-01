@@ -659,7 +659,7 @@ export class NeuronScene extends Scene {
     this.syncG.flash(span(p, 0.02, 0.1) * (1 - span(p, 0.15, 0.22)));
     this.synRect.classList.toggle('on', p > 0.55 && p < 0.95);
     const empty = s.P.every((row) => row.every((v) => v === 0));
-    this.synNote.textContent = empty ? 'no grid yet: fixed weights alone' : 'fixed weights + grid';
+    this.synNote.textContent = empty ? 'fixed weights only' : 'fixed weights + grid';
     this.synNote.style.opacity = span(p, 0.6, 0.7) * (1 - span(p, 0.94, 1));
   }
 

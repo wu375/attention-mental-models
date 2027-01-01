@@ -10,6 +10,8 @@ import { CellScene } from './cell-scene.js';
 import { TapeScene } from './tape-scene.js';
 import { Clock, locate, buildTimeline, BEAT_ORDER, firstAndLastTimeline, remapPlaybackTime, skipFrame } from './timeline.js';
 import { MemoryChart } from './chart.js';
+import { guideFor, guideTimeline, partners } from './guides/index.js';
+import { makePlayer, chapterStop, resultTime } from './guide-player.js';
 import { tokenize, makeWeights, compute, VARIANTS, GROUPS, variant, fullName } from './model.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +30,8 @@ let overview = true;
 let mode = 'single';
 let pair = [];
 let picking = null; // ids picked so far while choosing two methods to compare
+let guide = null;
+let lesson = null; // saved ordinary playback cursor, and the token under study
 
 const tip = $('tip');
 const caption = $('caption');
@@ -35,8 +39,9 @@ const caps = [$('capA'), $('capB')];
 
 const hooks = () => ({
   onHover: showTip,
-  canInspect: () => !clock.playing && locate(clock.tl, clock.time).seg?.id !== 'skip',
+  canInspect: kind => (kind !== 'o' || !lesson || overview) && !clock.playing && locate(clock.tl, clock.time).seg?.id !== 'skip',
   onPick: (i) => {
+    if (lesson) return startLesson(i);
     let seg = clock.tl.segs.find((s) => s.t === i && s.id === 'focus');
     // Explicitly inspecting a middle token restores the complete walkthrough.
     if (!seg && playbackMode === 'ends') {
@@ -63,6 +68,9 @@ function sceneFor(old, stage, v) {
 let scene = sceneFor(null, 'single', spec);
 // compare panels frame a narrower world
 const sides = [sceneFor(null, 'a', VARIANTS[0]), sceneFor(null, 'b', VARIANTS[0])];
+const renderLesson = makePlayer(['A', 'B'].map(id => ({
+  svg: $('stage' + id), name: $('method' + id), label: $('label' + id),
+})), $('chapterTitle'), $('chapterCaption'), $('chapterIndex'));
 
 const clock = new Clock(draw, updateUI);
 // memory against tokens read; shown in the hover card of a cache or state box
@@ -76,7 +84,9 @@ function setCaption(node, { caption: text, captionOpacity }) {
 }
 
 function draw(time) {
-  if (mode === 'compare') drawCompare(time);
+  if (lesson && $('lesson').hidden !== overview) syncGuide();
+  if (lesson && !overview) renderLesson(sides, clock.tl, time);
+  else if (mode === 'compare') drawCompare(time);
   else {
     scene.world.style.opacity = 1;
     if (overview) setCaption(caption, scene.drawOverview());
@@ -182,6 +192,7 @@ const stepsFor = (v) => compute(words, v, makeWeights(v));
 
 // Open one method on the full stage, on its overview.
 function selectMethod(id) {
+  guide = lesson = null;
   mode = 'single';
   spec = variant(id);
   clock.pause();
@@ -193,6 +204,8 @@ function selectMethod(id) {
 }
 
 function enterCompare(a, b) {
+  lesson = null;
+  guide = guideFor(a, b);
   mode = 'compare';
   pair = [variant(a), variant(b)];
   clock.pause();
@@ -205,11 +218,73 @@ function enterCompare(a, b) {
   afterLoad();
 }
 
+// A lesson follows a single token through both methods. No model is recomputed
+// when changing presentation, and the ordinary walkthrough keeps its cursor.
+function startLesson(token, play = false) {
+  if (!guide) return;
+  clock.pause();
+  const previous = lesson && !overview ? locate(clock.tl, clock.time) : null;
+  lesson ??= { tl: clock.tl, time: clock.time, overview };
+  lesson.token = token ?? guide.defaultToken?.(words) ?? words.length - 1;
+  overview = false;
+  const select = $('focusToken');
+  select.replaceChildren();
+  words.forEach((word, i) => {
+    const option = document.createElement('option');
+    option.textContent = (i + 1) + '. ' + word;
+    option.value = i;
+    select.appendChild(option);
+  });
+  select.value = lesson.token;
+  const tl = guideTimeline(guide, sides, lesson.token);
+  // Changing tokens keeps the same question when it still applies. A short
+  // prefix can legitimately omit chapters about ranking completed summaries.
+  const match = previous && tl.segs.find(s => s.title === previous.seg.title);
+  const time = play ? (match ? match.start + previous.p * match.dur : 0) : resultTime(match || tl.segs[0]);
+  syncGuide();
+  clock.setTimeline(tl, time);
+  afterLoad();
+  if (play) clock.play();
+}
+
+function stopLesson() {
+  const saved = lesson;
+  clock.pause();
+  lesson = null;
+  overview = saved.overview;
+  clock.setTimeline(saved.tl, saved.time);
+  afterLoad();
+}
+
+function syncGuide() {
+  const active = !!lesson && !overview;
+  $('compare').classList.toggle('guided', active);
+  $('lesson').hidden = !active;
+  $('playback').hidden = !!lesson;
+  $('focusToken').hidden = !lesson;
+  $('guideOption').hidden = mode !== 'compare';
+  for (const [id, direction, arrow] of [['back', 'Previous', '←'], ['fwd', 'Next', '→']]) {
+    const action = direction + (lesson ? ' chapter' : ' beat');
+    $(id).setAttribute('aria-label', action);
+    $(id).title = action + ' (' + arrow + ')';
+  }
+  $('guided').disabled = !guide;
+  $('guided').setAttribute('aria-checked', String(!!lesson));
+  $('guideQuestion').textContent = guide?.question ?? 'No guided comparison for this pair.';
+}
+
+$('guided').addEventListener('click', () => lesson ? stopLesson() : startLesson(undefined, true));
+$('focusToken').addEventListener('change', e => startLesson(Number(e.target.value), clock.playing));
+window.addEventListener('resize', () => {
+  if (lesson && !overview) draw(clock.time);
+});
+
 function afterLoad() {
   const comparing = mode === 'compare';
   $('compare').hidden = !comparing;
   $('stage').style.display = comparing ? 'none' : '';
   caption.style.display = comparing ? 'none' : '';
+  syncGuide();
   tip.hidden = true;
   buildTicks();
   renderNav();
@@ -222,6 +297,10 @@ function updateURL() {
   if (mode === 'compare') q.set('compare', pair.map(v => v.id).join(','));
   else if (spec.id !== 'single') q.set('v', spec.id);
   if (playbackMode === 'ends') q.set('playback', 'ends');
+  if (lesson) {
+    q.set('guide', '1');
+    q.set('token', lesson.token + 1);
+  }
   // A standalone export can change its fragment even with a file: origin.
   try {
     if (localFile) history.replaceState(null, '', '#' + (q.size ? q : 'v=single'));
@@ -239,7 +318,11 @@ function load(text) {
   $('sentence').classList.toggle('bad', !!r.error);
   if (r.error) return;
   words = r.words;
-  if (mode === 'compare') enterCompare(pair[0].id, pair[1].id);
+  if (mode === 'compare') {
+    const guided = !!lesson;
+    enterCompare(pair[0].id, pair[1].id);
+    if (guided) startLesson();
+  }
   else selectMethod(spec.id);
 }
 
@@ -285,6 +368,10 @@ function buildNav() {
     else startPicking();
   });
   head.append(hint, btn);
+  const matches = document.createElement('div');
+  matches.className = 'matches-list';
+  matches.id = 'matches';
+  head.appendChild(matches);
   nav.appendChild(head);
 
   GROUPS.forEach((g) => {
@@ -327,6 +414,24 @@ function buildNav() {
 
 function renderNav() {
   const nav = $('nav');
+  const first = picking?.[0];
+  const related = first ? partners(first) : [];
+  const matches = $('matches');
+  matches.hidden = !first;
+  matches.replaceChildren();
+  nav.classList.toggle('matches', !!first);
+  if (first) {
+    const method = variant(first);
+    matches.textContent = (related.length ? 'Guides with ' : 'No guides with ') + (method.abbr || method.name);
+    for (const id of related) {
+      const button = document.createElement('button');
+      const v = variant(id);
+      button.textContent = v.abbr || v.name;
+      button.title = guideFor(first, id).question;
+      button.addEventListener('click', () => onItem(id));
+      matches.appendChild(button);
+    }
+  }
   nav.classList.toggle('picking', !!picking);
   $('navHint').textContent = picking ? (picking.length ? 'pick one more' : 'pick two methods') : '';
   $('compareBtn').textContent = picking ? 'cancel' : mode === 'compare' ? 'close compare' : 'compare';
@@ -337,8 +442,10 @@ function renderNav() {
     const side = mode === 'compare' && !picking ? sideOf(id) : -1;
     const on = picking ? picked : mode === 'compare' ? side >= 0 : id === spec.id;
     item.classList.toggle('on', !!on);
-    item.querySelector('.nav-mark').textContent = picked ? String(picking.indexOf(id) + 1) : side >= 0 ? (side ? 'right' : 'left') : '';
-    if (on && !picking) item.scrollIntoView({ block: 'nearest' });
+    const partner = related.includes(id);
+    item.classList.toggle('partner', partner);
+    item.querySelector('.nav-mark').textContent = picked ? String(picking.indexOf(id) + 1) : side >= 0 ? (side ? 'right' : 'left') : partner ? 'guided' : '';
+    if (on) item.scrollIntoView({ block: picking ? 'center' : 'nearest' });
   }
 }
 
@@ -348,6 +455,7 @@ function updateUI() {
   const total = clock.tl.total || 1;
   const pct = overview ? 0 : (clock.time / total) * 100;
   $('fill').style.width = `${pct}%`;
+  $('scrub').setAttribute('aria-valuenow', Math.round(pct));
   $('head').style.left = `${pct}%`;
   $('playIcon').setAttribute('d', clock.playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5l11 7-11 7z');
   $('overview').classList.toggle('on', overview);
@@ -357,19 +465,29 @@ function updateUI() {
 function buildTicks() {
   const ticks = $('ticks');
   ticks.replaceChildren();
+  ticks.classList.toggle('chapters', !!lesson);
   const total = clock.tl.total;
   const steps = (mode === 'compare' ? (sides[0].T >= sides[1].T ? sides[0] : sides[1]) : scene).steps;
   for (const s of clock.tl.segs) {
-    if (s.id !== 'focus' && s.id !== 'skip') continue;
+    if (!lesson && s.id !== 'focus' && s.id !== 'skip') continue;
     const d = document.createElement('div');
     d.className = 'tick';
+    if (lesson) d.title = s.title;
     d.style.left = `${((s.id === 'skip' ? s.start + s.dur / 2 : s.start) / total) * 100}%`;
     const label = document.createElement('span');
-    label.textContent = s.id === 'skip' ? `… ${s.skipped} token${s.skipped === 1 ? '' : 's'}` : steps[s.t].word;
+    label.textContent = lesson ? ticks.children.length + 1 : s.id === 'skip' ? `… ${s.skipped} token${s.skipped === 1 ? '' : 's'}` : steps[s.t].word;
     if (s.id === 'skip') d.classList.add('skip-tick');
     d.appendChild(label);
     ticks.appendChild(d);
   }
+}
+
+function step(direction) {
+  if (!lesson) return direction > 0 ? clock.forward() : clock.back();
+  const target = chapterStop(clock.tl, clock.time, direction);
+  clock.pause();
+  if (direction > 0) clock.play(target);
+  else clock.seek(target);
 }
 
 const scrub = $('scrub');
@@ -389,8 +507,8 @@ scrub.addEventListener('pointermove', (e) => dragging && seekFromEvent(e));
 scrub.addEventListener('pointerup', () => (dragging = false));
 
 $('play').addEventListener('click', () => walk(() => clock.toggle()));
-$('fwd').addEventListener('click', () => walk(() => clock.forward()));
-$('back').addEventListener('click', () => walk(() => clock.back()));
+$('fwd').addEventListener('click', () => walk(() => step(1)));
+$('back').addEventListener('click', () => walk(() => step(-1)));
 $('overview').addEventListener('click', showOverview);
 $('playback').addEventListener('change', e => changePlayback(e.target.value));
 
@@ -409,15 +527,16 @@ $('sentence').addEventListener('keydown', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.target.matches?.('input, select')) return;
+  if (e.key === ' ' && e.target === $('guided')) return;
   if (e.key === ' ') {
     e.preventDefault();
     walk(() => clock.toggle());
   } else if (e.key === 'ArrowRight') {
     e.preventDefault();
-    walk(() => clock.forward());
+    walk(() => step(1));
   } else if (e.key === 'ArrowLeft') {
     e.preventDefault();
-    walk(() => clock.back());
+    walk(() => step(-1));
   } else if (e.key === 'o') {
     showOverview();
   } else if (e.key === 'Escape') {
@@ -458,7 +577,11 @@ $('sentence').value = DEFAULT;
 words = tokenize(DEFAULT).words;
 buildNav();
 const cmp = (params.get('compare') || '').split(',').filter((id) => VARIANTS.some((v) => v.id === id));
-if (cmp.length === 2 && cmp[0] !== cmp[1]) enterCompare(cmp[0], cmp[1]);
+if (cmp.length === 2 && cmp[0] !== cmp[1]) {
+  enterCompare(cmp[0], cmp[1]);
+  const token = Number(params.get('token')) - 1;
+  if (params.get('guide') === '1') startLesson(Number.isInteger(token) && token >= 0 && token < words.length ? token : undefined);
+}
 else selectMethod(spec.id);
 
 // Handle for inspection and frame-by-frame export: attn.clock.seek(ms) draws that exact frame

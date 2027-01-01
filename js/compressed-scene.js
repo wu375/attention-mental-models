@@ -245,11 +245,11 @@ export class CompressedScene extends Scene {
       this.camera.set(lerpCam(this.camOverview(), { cx: x + 65, cy: 647, s: 1.7 }, zoom));
       // Hide the surrounding rows before the camera can crop the active
       // token. Restore them as the summary flies back into its bank slot.
-      const backdrop = 1 - span(p, 0.09, 0.19) * (1 - span(p, 0.78, 0.87));
-      show(this.memory, 1 - zoom);
+      const backdrop = 1 - span(p, 0.06, 0.14) * (1 - span(p, 0.85, 0.91));
+      show(this.memory, backdrop);
       show(this.tokenLayer, backdrop);
       show(this.outputLayer, backdrop);
-      this.fq.fade(1 - zoom);
+      this.fq.fade(backdrop);
     }
     const summaryY = y + count * 23 + 11;
     const at = (node, xx, yy, value) => {

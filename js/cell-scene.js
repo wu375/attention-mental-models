@@ -319,6 +319,8 @@ export class CellScene extends Scene {
     this.prod.show(make > 0 && slide < 1);
     this.prod.set(s.ig);
     this.prod.fade(make);
+    // The product passes under the plus sign and the cell label as it lands.
+    this.prod.letter.style.opacity = 1 - span(slide, 0, .25);
     this.prod.pos(lerp(P.g.x, P.c.x, slide), P.c.y);
     this._symbol('+', P.c.x - 14, P.c.y - 6, span(p, 0.6, 0.66) * (1 - span(p, 0.88, 0.94)));
     this.cv.set(lerpArr(s.cf, s.c, span(p, 0.78, 0.92)));

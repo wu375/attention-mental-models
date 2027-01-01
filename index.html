@@ -15,7 +15,15 @@
       </marker>
     </defs>
   </svg>
-  <nav id="nav" class="nav" aria-label="Methods"></nav>
+  <div id="gallery" class="gallery">
+    <nav id="nav" class="nav" aria-label="Methods"></nav>
+    <div id="guideOption" class="guide-option" hidden>
+      <button type="button" id="guided" role="switch" aria-checked="false" aria-describedby="guideQuestion" disabled>
+        Guided comparison <span aria-hidden="true"></span>
+      </button>
+      <div id="guideQuestion"></div>
+    </div>
+  </div>
 
   <svg id="stage" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid meet" aria-label="Animated attention and memory walkthrough"></svg>
 
@@ -23,13 +31,19 @@
 
   <div id="compare" class="compare" hidden>
     <div class="panel">
+      <div class="guide-panel"><strong id="methodA"></strong><div id="labelA"></div></div>
       <svg id="stageA" viewBox="0 0 760 900" preserveAspectRatio="xMidYMid meet" aria-label="Left method"></svg>
       <div id="capA" class="pcap"></div>
     </div>
     <div class="panel">
+      <div class="guide-panel"><strong id="methodB"></strong><div id="labelB"></div></div>
       <svg id="stageB" viewBox="0 0 760 900" preserveAspectRatio="xMidYMid meet" aria-label="Right method"></svg>
       <div id="capB" class="pcap"></div>
     </div>
+  </div>
+  <div id="lesson" hidden aria-live="polite" aria-atomic="true">
+    <div><span id="chapterIndex"></span> <strong id="chapterTitle"></strong></div>
+    <div id="chapterCaption"></div>
   </div>
 
   <div class="bar">
@@ -57,6 +71,7 @@
         <option value="all">All tokens</option>
         <option value="ends">First + last</option>
       </select>
+      <select id="focusToken" class="playback-select" aria-label="Token to compare" title="Choose which token to follow" hidden></select>
       <button id="speed" class="speed" title="Speed">1×</button>
     </div>
   </div>

@@ -10,6 +10,31 @@ Methods are listed in the floating navigator on the left, each with links to its
 
 **Memory**: the cache box fades out at its right end over a half-visible empty slot, where the next token's entry will go. Its name carries a short label: `(grows 8 per token)` for a cache, `(fixed size)` for a fixed-size memory. Hover the box or its name for what each token adds, the running total, and a chart of memory against tokens read, on one scale for every method. The method on stage is blue (both methods when comparing), and the others are faint lines. Fixed-size memories are flat lines. `memoryAt(spec, n)` in `js/model.js` defines each method's line.
 
+## Guided comparisons
+
+Choose **compare**, then one method. The top of the navigator lists partners with a guide. You can still choose any second method. The **Guided comparison** switch below the navigator is enabled for the ten pairs below, in either order.
+
+Turn it on to play a short lesson about one token. A shared caption connects the two panels. Blue outlines identify what to compare, while orange still means attention weight. Each chapter can animate different operations together or hold one panel while the other changes. The previous and next buttons pause on each chapter’s result. Use the token menu or click a word to study the same question at another position. The full prefix is always computed.
+
+Turn the switch off to return to the ordinary comparison at its previous position. With the [local server](#run) running, the links below open paused. Append `&token=3` to follow the third token. As elsewhere in the app, the URL leaves your sentence out.
+
+| Guide | What to follow |
+|---|---|
+| [MLA and DSA](http://localhost:8765/?compare=mla,dsa&guide=1) | Compare the strongest weight in head 2 with the positions admitted by the indexer. |
+| [Mamba-2 and Gated DeltaNet](http://localhost:8765/?compare=mamba2,gdn&guide=1) | Start with the first repeated word, if present. Watch retention, then see which part of the value each method writes. |
+| [CSA and HCA](http://localhost:8765/?compare=csa,hca&guide=1) | Track overlapping and separate groups, then count the summaries joining the recent window. |
+| [Vanilla attention and Looped Transformer](http://localhost:8765/?compare=single,loop&guide=1) | Freeze the identical first result while the loop reuses its projections twice. |
+| [Gated DeltaNet and Titans](http://localhost:8765/?compare=gdn,titans&guide=1) | Follow a shared target through a matrix correction and a network update. Check both predictions again. |
+| [MHA and MQA](http://localhost:8765/?compare=mha,mqa&guide=1) | Hold the queries constant. Count the stored keys and values, then follow two heads. |
+| [MQA and MLA](http://localhost:8765/?compare=mqa,mla&guide=1) | Compare two ways of using four cached numbers per token in this example. |
+| [LSTM and NTM](http://localhost:8765/?compare=lstm,ntm&guide=1) | Match forgetting and adding to the NTM’s row-weighted erase and add operations. |
+| [CMM and Plastic CTM](http://localhost:8765/?compare=cmm,pctm&guide=1) | See what persists between ticks in memory tokens and in the synapse. |
+| [Engram and Titans](http://localhost:8765/?compare=engram,titans&guide=1) | Compare a gated lookup with an online weight update. Try `the cat sat then the cat sat`. |
+
+The same seeded model steps drive both modes. Matching numbers, cache sizes and rankings describe these examples. They are not benchmark results or universal properties. The individual methods link to the source papers.
+
+## Attention methods
+
 | method | paper | what differs | cache per token here |
 |---|---|---|---|
 | Vanilla attention | Vaswani et al., 2017 | the base explainer, with numbers for scores and weights | 12 |
@@ -126,6 +151,8 @@ js/neuron-scene.js NeuronScene: window, neuron-level models, synchronization, sy
 js/cell-scene.js  CellScene: LSTM's gates and cell
 js/tape-scene.js  TapeScene: NTM's memory rows and soft read/write heads
 js/slot-scene.js SlotScene: Trellis's key and value slot memories
+js/guides/      pair registry, chapter helpers and the ten lesson scripts
+js/guide-player.js  scene timing, matched highlights and close-ups
 js/main.js      controls, scrubber, tooltip
 skill/          how to extend this project: background, design rules, primitives, the recipe for adding an architecture, verification (a Claude skill; SKILL.md is the entry point)
 ```
@@ -168,7 +195,7 @@ The [Gated DeltaNet paper, v1 Eq. 8 and §3.3](https://arxiv.org/html/2412.06464
 Run the recurrence checks with `node tests/recurrent-rules.mjs`, `node tests/neuron-and-slot-rules.mjs` and `node tests/classic-and-plastic-rules.mjs` (Node.js, no dependencies). They compare Mamba with its expanded sum of decayed writes, and Gated DeltaNet with paper Eq. 8 and the unit-key gap-contraction identity.
 
 
-The tests independently check the model equations. `tests/walkthroughs.mjs` also exercises both stage widths, replay, hover text and chart samples using a small SVG stand-in. It cannot test browser layout or frame timing. Run all checks from the repository root with a recent Node.js release (tested with Node.js 24).
+The tests independently check the model equations. `tests/guides.mjs` checks every guide in both orders and across short, repeated and long inputs. `tests/walkthroughs.mjs` also exercises both stage widths, replay, hover text and chart samples using a small SVG stand-in. It cannot test browser layout or frame timing. Run all checks from the repository root with a recent Node.js release (tested with Node.js 24).
 
 ```bash
 for test in tests/*.mjs; do node "$test" || exit 1; done
