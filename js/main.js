@@ -288,8 +288,8 @@ function syncGuide() {
   for (const id of ['guided', 'quickGuide']) {
     $(id).disabled = !guide;
     $(id).setAttribute('aria-checked', String(!!lesson));
+    $(id).setAttribute('aria-description', guide?.question ?? 'No guided comparison for this pair.');
   }
-  $('guideQuestion').textContent = guide?.question ?? 'No guided comparison for this pair.';
 }
 
 function toggleGuide() {
@@ -405,8 +405,9 @@ function buildNav() {
   const matches = document.createElement('div');
   matches.className = 'matches-list';
   matches.id = 'matches';
-  head.appendChild(matches);
-  nav.appendChild(head);
+  // Only the pick/cancel controls stay pinned. The list of guides can
+  // be taller than the drawer on a landscape phone.
+  nav.append(head, matches);
 
   GROUPS.forEach((g) => {
     for (const v of VARIANTS.filter((x) => x.group === g.id)) {
@@ -463,10 +464,13 @@ function renderNav() {
   const matches = $('matches');
   matches.hidden = !first;
   matches.replaceChildren();
-  nav.classList.toggle('matches', !!first);
+  matches.classList.toggle('many', related.length > 3);
   if (first) {
     const method = variant(first);
-    matches.textContent = (related.length ? 'Guides with ' : 'No guides with ') + (method.abbr || method.name);
+    const heading = document.createElement('div');
+    heading.textContent = (related.length ? 'Guides with ' : 'No guides with ') + (method.abbr || method.name);
+    matches.appendChild(heading);
+    nav.scrollTop = 0;
     for (const id of related) {
       const button = document.createElement('button');
       const v = variant(id);
@@ -489,7 +493,7 @@ function renderNav() {
     const partner = related.includes(id);
     item.classList.toggle('partner', partner);
     item.querySelector('.nav-mark').textContent = picked ? String(picking.indexOf(id) + 1) : partner ? 'guided' : '';
-    if (on && !$('gallery').hidden) item.scrollIntoView({ block: picking ? 'center' : 'nearest' });
+    if (on && !picking && !$('gallery').hidden) item.scrollIntoView({ block: 'nearest' });
   }
   if (mode === 'compare') updatePanelLabels();
 }

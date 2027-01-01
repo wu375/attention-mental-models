@@ -332,7 +332,9 @@ export class CompressedScene extends Scene {
     v.set(lerpArr(block.sum, block.kv, normalize));
     v.turn(-90 * (1 - deposit));
     v.pos(lerp(x, this.bankX(block.id) - 8, deposit), lerp(summaryY, this.Y.kv, deposit));
-    v.fade(arrive * (1 - span(deposit, 0.88, 1)));
+    // Match the bank's fade-in in apply_compress. Easing the already
+    // eased position a second time left both vectors briefly invisible.
+    v.fade(poster ? 1 : arrive * (1 - span(p, 0.90, 0.94)));
     v.cells.forEach((cell, i) => {
       const start = i < 2 ? 0.32 + 0.19 * i : 0.63 + 0.02 * (i - 2);
       cell.style.fillOpacity = poster ? 1 : span(p, start, start + 0.04);

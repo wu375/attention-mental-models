@@ -77,7 +77,10 @@ export function routes(boxes, slot, blocks, vertical, sign, cx, cy) {
   const length = column ? slot.width : slot.height;
   const origin = column ? slot.x : slot.y;
   const extent = Math.max(...boxes.map(b => column ? b.x + b.w / 2 : b.y + b.h / 2));
-  const direction = column !== vertical ? sign : extent + 36 < origin + length ? 1 : -1;
+  // The query sits left of the key and value in a projection close-up.
+  // Open its fan outwards so the branches don't cross the adjacent key.
+  const left = column && extent < origin + length / 2 && extent > origin + 36;
+  const direction = column !== vertical ? sign : left || extent + 36 >= origin + length ? -1 : 1;
   const pin = (u, v) => column ? [u, v] : [v, u];
   const points = boxes.map(b => column ? [b.x + direction * (b.w / 2 + 3), b.y]
     : [b.y + direction * (b.h / 2 + 3), b.x]);

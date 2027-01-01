@@ -4,21 +4,29 @@ import assert from 'node:assert/strict';
 import { compute, makeWeights, variant } from '../js/model.js';
 import { BEAT_ORDER, locate } from '../js/timeline.js';
 import { chapterStop, resultTime } from '../js/guide-player.js';
+import { dot } from '../js/math.js';
+import { fmtPct } from '../js/scene.js';
 import { number } from '../js/guides/parts.js';
 import { guides, guideFor, partners, guideTimeline } from '../js/guides/index.js';
 
 const expected = ['mla,dsa', 'mamba2,gdn', 'csa,hca', 'single,loop', 'gdn,titans',
-  'mha,mqa', 'mqa,mla', 'lstm,ntm', 'cmm,pctm', 'engram,titans'];
+  'mha,mqa', 'mqa,mla', 'lstm,ntm', 'cmm,pctm', 'engram,titans',
+  'single,mha', 'single,linear', 'single,mamba2', 'single,gdn', 'single,dsa',
+  'single,csa', 'single,hca', 'single,engram', 'mha,mla', 'dsa,csa'];
 assert.deepEqual(guides.map(g => g.ids.join(',')).sort(), expected.sort());
 assert.equal(guideFor('mla', 'mla'), undefined);
 assert.equal(guideFor('mla', 'loop'), undefined);
-assert.deepEqual(partners('linear'), []);
+assert.deepEqual(partners('trellis'), []);
+assert.equal(partners('single').length, 9);
 
 assert.equal(guideFor('gdn', 'mamba2').defaultToken('the cat sat on the mat'.split(' ')), 4);
+assert.equal(guideFor('single', 'gdn').defaultToken('the cat sat on the mat'.split(' ')), 4);
 const phraseToken = guideFor('titans', 'engram').defaultToken;
+assert.equal(guideFor('single', 'engram').defaultToken, phraseToken);
 assert.equal(phraseToken('one two three'.split(' ')), 2);
 assert.equal(phraseToken('the cat sat then the cat sat again'.split(' ')), 6);
 assert.equal(phraseToken('a b c b c d'.split(' ')), 4);
+assert.equal(phraseToken('a café then a cafe again'.split(' ')), 4);
 assert.equal(number(-1e-7), '−1.0e−7');
 assert.equal(number(0), '0.000');
 
@@ -29,6 +37,44 @@ function scenes(ids, sentence) {
     assert.equal(spec.id, id);
     return { spec, steps: compute(words, spec, makeWeights(spec)), T: words.length };
   });
+}
+
+const example = 'the cat sat on the mat';
+
+// A linked summary must point back to every contributing position,
+// including the previous pair reused by the CSA compressor.
+for (const id of ['csa', 'hca']) {
+  const pair = scenes(['single', id], example);
+  const group = pair[1].steps.at(-1).read[0];
+  const { segs } = guideTimeline(guideFor('single', id), pair, 5);
+  const { connection, views } = segs.find(s => s.views[1].beat === 'compress');
+  const K = pair[0].steps.map((_, i) => i);
+  const bank = [0, 1, 2].map(v => ({ v }));
+  assert.equal(views[1].t, group.end);
+  assert.deepEqual(connection.pick[0]({ K }, views[0].to), group.parts.map(p => p.t));
+  assert.equal(connection.pick[1]({ bank }, views[1].to), group.id);
+}
+
+// Rebuild the displayed contribution of the second word directly from
+// the prefix. Only the linear attention weights are normalized here.
+for (const id of ['linear', 'mamba2']) {
+  const pair = scenes(['single', id], example);
+  const steps = pair[1].steps;
+  const q = steps.at(-1).q;
+  const { segs } = guideTimeline(guideFor('single', id), pair, steps.length - 1);
+  assert.equal(segs[0].views[0].t, 1);
+  assert.equal(segs[0].views[1].t, 1);
+  const labels = segs.map(s => s.views[1].label).join(' ');
+  if (id === 'linear') {
+    const weights = steps.map(s => dot(s.k, q));
+    const total = weights.reduce((a, b) => a + b);
+    assert.ok(labels.includes(fmtPct(weights[1] / total, 1)));
+  } else {
+    let coefficient = steps[1].dt;
+    for (const step of steps.slice(2)) coefficient *= step.a;
+    assert.ok(labels.includes(fmtPct(coefficient / steps[1].dt, 1)));
+    assert.ok(labels.includes(number(coefficient * dot(steps[1].k, q))));
+  }
 }
 
 let checks = 0;

@@ -51,9 +51,9 @@ Seek to a beat's start + a fraction of its `dur` to inspect sub-phases. A beat's
 
 ## Guided comparison checks
 
-Run `node tests/guides.mjs` for all ten pair scripts, `node tests/guide-links.mjs` for path geometry and panel reversal, and `node tests/walkthroughs.mjs` for the actual scene nodes. Open `?compare=mla,dsa&guide=1&token=6` and step or scrub through the chapters, then reverse the two IDs. Check the labels and outlines at the start, middle and end of a chapter, especially while the camera moves. In MHA and MQA, trace all four keys to one. In MQA and MLA, check that very pale weight chips still have pins. Try a single word and ten words. Check both endpoints after a direct seek, on rotation and after switching back to ordinary comparison.
+Run `node tests/guides.mjs` for all twenty pair scripts, `node tests/guide-links.mjs` for path geometry and panel reversal, and `node tests/walkthroughs.mjs` for the actual scene nodes. Open `?compare=mla,dsa&guide=1&token=6` and step or scrub through the chapters, then reverse the two IDs. Check the labels and outlines at the start, middle and end of a chapter, especially while the camera moves. In MHA and MQA, trace all four keys to one. In MQA and MLA, check that very pale weight chips still have pins. Try a single word and ten words. Check both endpoints after a direct seek, on rotation and after switching back to ordinary comparison.
 
-Try the first and last token and change the input sentence. Verify that the switch restores the original walkthrough cursor and playback mode. From Compare, pick Gated DeltaNet and check that both Mamba-2 and Titans are suggested. Select an unrelated partner and verify that ordinary playback still works with the switch disabled.
+Try the first and last token and change the input sentence. Verify that the switch restores the original walkthrough cursor and playback mode. From Compare, pick Vanilla attention. Check that the nine guided partners scroll with the methods and that you can still select an unrelated method on a short landscape screen. Select an unrelated partner and verify that ordinary playback still works with the switch disabled.
 
 ## Phone layout checks
 

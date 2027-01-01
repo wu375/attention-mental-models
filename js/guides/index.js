@@ -8,7 +8,18 @@ import { mhaMqa } from './mha-mqa.js';
 import { mqaMla } from './mqa-mla.js';
 import { lstmNtm } from './lstm-ntm.js';
 import { cmmPctm } from './cmm-pctm.js';
-import { engramTitans, repeatedSuffix } from './engram-titans.js';
+import { engramTitans } from './engram-titans.js';
+import { repeatedSuffix } from './engram.js';
+import { singleMha } from './single-mha.js';
+import { singleLinear } from './single-linear.js';
+import { singleMamba } from './single-mamba2.js';
+import { singleGdn } from './single-gdn.js';
+import { singleDsa } from './single-dsa.js';
+import { singleCsa } from './single-csa.js';
+import { singleHca } from './single-hca.js';
+import { singleEngram } from './single-engram.js';
+import { mhaMla } from './mha-mla.js';
+import { dsaCsa } from './dsa-csa.js';
 
 // Keep one canonical script per pair. Reversing the panels also swaps the endpoint selectors.
 export const guides = [
@@ -22,6 +33,16 @@ export const guides = [
   { ids: ['lstm', 'ntm'], question: 'How do you forget and write at a chosen location?', script: lstmNtm },
   { ids: ['cmm', 'pctm'], question: 'Where does experience go between ticks?', script: cmmPctm },
   { ids: ['engram', 'titans'], question: 'Does reading a phrase change the memory itself?', script: engramTitans, defaultToken: repeatedSuffix },
+  { ids: ['single', 'mha'], question: 'How do four heads read the same token differently?', script: singleMha },
+  { ids: ['single', 'linear'], question: 'Can a running sum replace the cache?', script: singleLinear },
+  { ids: ['single', 'mamba2'], question: 'What happens to an earlier token as the state decays?', script: singleMamba },
+  { ids: ['single', 'gdn'], question: 'What changes if memory predicts the value before writing?', script: singleGdn, defaultToken: repeatedToken },
+  { ids: ['single', 'dsa'], question: 'Which positions earn a full attention score?', script: singleDsa },
+  { ids: ['single', 'csa'], question: 'Which summary carries a token into the read?', script: singleCsa },
+  { ids: ['single', 'hca'], question: 'What survives when several tokens share a summary?', script: singleHca },
+  { ids: ['single', 'engram'], question: 'How does a phrase look up a memory?', script: singleEngram, defaultToken: repeatedSuffix },
+  { ids: ['mha', 'mla'], question: 'How can a latent replace four cached pairs?', script: mhaMla },
+  { ids: ['dsa', 'csa'], question: 'What gets ranked, positions or summaries?', script: dsaCsa },
 ];
 
 export function guideFor(a, b) {

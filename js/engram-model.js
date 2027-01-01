@@ -43,8 +43,12 @@ const rms = a => scale(a, 1 / Math.sqrt(dot(a, a) / a.length + 1e-6));
 // Approximate tokenizer compression with normalized whole words and tiny,
 // stable IDs (1…997), reserving zero for left padding. Like any small hash,
 // this toy vocabulary can itself have collisions.
+export function normalizedWord(word) {
+  return word.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase() || word;
+}
+
 function token(word) {
-  const name = word.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase() || word;
+  const name = normalizedWord(word);
   return { name, id: 1 + hash(name) % 997 };
 }
 

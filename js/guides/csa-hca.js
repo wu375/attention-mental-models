@@ -1,3 +1,4 @@
+import { compressed, range, summaries } from './compressed.js';
 import { chapter, hold, view, link } from './parts.js';
 import { fmtPct } from '../scene.js';
 
@@ -6,8 +7,6 @@ import { fmtPct } from '../scene.js';
 export function csaHca(a, b, t = a.steps.length - 1) {
   const c = a.steps[t], h = b.steps[t];
   const n = c.blocks.length;
-  const range = block => `${block.start + 1}–${block.end + 1}`;
-  const summaries = step => step.read.filter(item => item.id != null);
   const ranges = step => summaries(step).map(range).join(', ');
   const recent = c.recent.map(item => item.t + 1).join(' and ');
   const window = t ? `tokens ${recent}` : 'token 1';
@@ -33,11 +32,11 @@ export function csaHca(a, b, t = a.steps.length - 1) {
 
   // Follow this token into a summary if the group closes. Otherwise its
   // window slot is still visible when the compressor closes.
-  const newest = (s, u) => u < .86 ? s.fk : s.local[t].v;
+  const left = compressed(a, t), right = compressed(b, t);
   const group = ({ write, pending }) => (s, u) => {
     if (!write) return u < .88 ? s.poolInputs[pending.length - 1].v : s.local[t].v;
     if (u < .36) return s.poolInputs[write.parts.length - 1].v;
-    return u < .90 ? s.pooled : s.bank[write.id].v;
+    return u < .92 ? s.pooled : s.bank[write.id].v;
   };
   const groupLabel = c.write && h.write ? `Both compress #${t + 1}`
     : c.write ? 'Only CSA writes' : h.write ? 'Only HCA writes' : 'Both groups wait';
@@ -46,17 +45,11 @@ export function csaHca(a, b, t = a.steps.length - 1) {
   const sinkShare = s => s.sinkWeight;
   const sameSink = c.sink.weight === h.sink.weight;
   const sameOutput = c.o.every((x, i) => Math.abs(x - h.o[i]) < 1e-10);
-  const output = (s, u) => {
-    if (u > .85) return s.O[t];
-    const first = s._entry(s.steps[t].read[0]);
-    return u < .36 ? first.v : first.flyer;
-  };
-
   const chapters = [
     chapter('Keep the same recent window',
       'Both methods keep up to two tokens here, including the current one. Each gets its own key and value in a single vector.',
       append(), append(),
-      link(`Same KV at #${t + 1}`, newest, newest, 'same')),
+      link(`Same KV at #${t + 1}`, left.newest, right.newest, 'same')),
 
     chapter('Which groups are complete?',
       'Here CSA writes every two tokens and reuses the previous pair when available. HCA uses groups of three with no overlap.',
@@ -105,7 +98,7 @@ export function csaHca(a, b, t = a.steps.length - 1) {
       n ? 'Each key the main query scored now supplies a value. Follow the orange curves into the weighted sum.'
         : 'Both methods use the same single value with the same weight. Their first outputs match.',
       mix(c), mix(h),
-      link(sameOutput ? 'Outputs match' : 'Outputs differ', output, output, sameOutput ? 'same' : 'different')),
+      link(sameOutput ? 'Outputs match' : 'Outputs differ', left.mix, right.mix, sameOutput ? 'same' : 'different')),
   );
   return chapters;
 }

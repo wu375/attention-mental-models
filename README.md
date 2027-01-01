@@ -18,14 +18,26 @@ Portrait stacks the two panels and landscape puts them side by side. Rotating pr
 
 ## Guided comparisons
 
-Choose **compare**, then one method. The top of the navigator lists partners with a guide. You can still choose any second method. The **Guided comparison** switch below the navigator is enabled for the ten pairs below, in either order.
+Choose **compare**, then one method. The top of the navigator lists partners with a guide. You can still choose any second method. The **Guided comparison** switch below the navigator is enabled for the twenty pairs below, in either order.
 
 Turn it on to play a short lesson about one token. Both diagrams share one canvas. Follow the blue line from either marked component to the short comparison in the middle. A branch can join several components to one, such as four MHA keys and one shared MQA key. Hollow endpoints flag a difference. Orange still shows attention weight. Each chapter can animate different operations together or hold one panel while the other changes. The previous and next buttons pause on each chapter’s result. Use the token menu or click a word to study the same question at another position. The full prefix is always computed.
 
 Turn the switch off to return to the ordinary comparison at its previous position. With the [local server](#run) running, the links below open paused. Append `&token=3` to follow the third token. As elsewhere in the app, the URL leaves your sentence out.
 
+For a first tour, choose **Vanilla attention** and keep the default sentence. Watch what happens to “cat” when the model reaches “mat”. Some chapters replay an earlier write before returning to the selected token. The token menu shows the destination of the lesson. Cache counts, head counts and compression rates use the small dimensions of this demo.
+
 | Guide | What to follow |
 |---|---|
+| [Vanilla and MHA](http://localhost:8765/?compare=single,mha&guide=1) | Follow one position down four rows of weights and see how each head contributes to the output. |
+| [Vanilla and Linear attention](http://localhost:8765/?compare=single,linear&guide=1) | Follow a value into the running matrix and recover its share with the key sum. |
+| [Vanilla and Mamba-2](http://localhost:8765/?compare=single,mamba2&guide=1) | Compare an intact cached value with a write scaled by every subsequent retention factor. |
+| [Vanilla and Gated DeltaNet](http://localhost:8765/?compare=single,gdn&guide=1) | Revisit the first repeated word and track a prediction error through the memory update. |
+| [Vanilla and DSA](http://localhost:8765/?compare=single,dsa&guide=1) | See which positions the indexer admits to the main attention computation. |
+| [Vanilla and CSA](http://localhost:8765/?compare=single,csa&guide=1) | Find which original positions contribute to the chosen summary alongside the recent window. |
+| [Vanilla and HCA](http://localhost:8765/?compare=single,hca&guide=1) | Follow groups of three into summaries and see how the recent window can overlap them. |
+| [Vanilla and Engram](http://localhost:8765/?compare=single,engram&guide=1) | Try `the cat sat then the cat sat` to compare attention over positions with a gated phrase lookup. |
+| [MHA and MLA](http://localhost:8765/?compare=mha,mla&guide=1) | Compare four cached pairs with one latent and follow the rebuilt heads into the read. |
+| [DSA and CSA](http://localhost:8765/?compare=dsa,csa&guide=1) | Compare a shortlist of individual positions with a selected compressed group. |
 | [MLA and DSA](http://localhost:8765/?compare=mla,dsa&guide=1) | Compare the strongest weight in head 2 with the positions admitted by the indexer. |
 | [Mamba-2 and Gated DeltaNet](http://localhost:8765/?compare=mamba2,gdn&guide=1) | Start with the first repeated word, if present. Watch retention, then see which part of the value each method writes. |
 | [CSA and HCA](http://localhost:8765/?compare=csa,hca&guide=1) | Track overlapping and separate groups, then count the summaries joining the recent window. |
@@ -157,7 +169,7 @@ js/neuron-scene.js NeuronScene: window, neuron-level models, synchronization, sy
 js/cell-scene.js  CellScene: LSTM's gates and cell
 js/tape-scene.js  TapeScene: NTM's memory rows and soft read/write heads
 js/slot-scene.js SlotScene: Trellis's key and value slot memories
-js/guides/      pair registry, chapter helpers and the ten lesson scripts
+js/guides/      pair registry, chapter helpers and the twenty lesson scripts
 js/guide-player.js  scene timing, matched highlights and close-ups
 js/guide-canvas.js  shared SVG, viewports and measured endpoints
 js/link-path.js     paths between related parts in either orientation
